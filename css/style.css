@@ -1,0 +1,808 @@
+/* ==========================================================================
+   WEB NOEL · MULTI-PASSCODE INTERACTIVE CHRISTMAS EXPERIENCE
+   ========================================================================== */
+
+:root {
+  --font-ui: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-serif: 'Playfair Display', Georgia, serif;
+
+  /* Default Theme: Midnight Snow (Passcode 2512) */
+  --sky-top: #050c1d;
+  --sky-mid: #0a1730;
+  --sky-bottom: #122544;
+  --accent-green: #2ecc71;
+  --accent-green-glow: rgba(46, 204, 113, 0.65);
+  --accent-danger: #ff5c6c;
+
+  --pin-card-bg: rgba(18, 28, 49, 0.72);
+  --pin-card-border: rgba(255, 255, 255, 0.14);
+  --key-bg: rgba(255, 255, 255, 0.08);
+  --key-bg-hover: rgba(255, 255, 255, 0.17);
+  --key-bg-active: rgba(46, 204, 113, 0.25);
+
+  --letter-bg: rgba(11, 34, 24, 0.78);
+  --letter-border: rgba(74, 222, 140, 0.34);
+  --letter-glow: rgba(46, 204, 113, 0.16);
+  --letter-btn-bg: linear-gradient(135deg, #279d66 0%, #34c27c 100%);
+
+  --snow-back: #cad4e2;
+  --snow-front: #e7eef6;
+  --hint-color: #25334a;
+}
+
+/* Future custom themes can be added here by body class, e.g. body.theme-warm */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  color: #f4f8ff;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 58%, var(--sky-bottom) 100%);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* ==========================================================================
+   FULLSCREEN CANVASES
+   ========================================================================== */
+
+#bg-canvas,
+#scene-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+#bg-canvas {
+  z-index: 1;
+}
+
+#scene-canvas {
+  z-index: 3;
+}
+
+/* ==========================================================================
+   SNOW HILLS GROUND & HINT
+   ========================================================================== */
+
+.snow-ground {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: clamp(68px, 11vh, 108px);
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.snow-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.snow-hill-back {
+  fill: var(--snow-back);
+  opacity: 0.9;
+}
+
+.snow-hill-front {
+  fill: var(--snow-front);
+  filter: drop-shadow(0 -6px 14px rgba(173, 210, 255, 0.22));
+}
+
+.scene-hint {
+  position: relative;
+  z-index: 2;
+  margin-bottom: clamp(12px, 2.2vh, 22px);
+  font-size: clamp(0.84rem, 1.5vw, 0.98rem);
+  font-weight: 500;
+  letter-spacing: 0.015em;
+  color: var(--hint-color);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+.scene-hint.visible {
+  opacity: 0.92;
+  transform: translateY(0);
+  animation: hintPulse 2.4s ease-in-out infinite 0.7s;
+}
+
+@keyframes hintPulse {
+  0%, 100% { opacity: 0.78; }
+  50% { opacity: 1; }
+}
+
+/* ==========================================================================
+   FLOATING TOP-RIGHT CONTROLS
+   ========================================================================== */
+
+.top-controls {
+  position: fixed;
+  top: clamp(12px, 2vh, 20px);
+  right: clamp(12px, 2vw, 22px);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(14, 24, 44, 0.58);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: rgba(244, 248, 255, 0.92);
+  font-family: var(--font-ui);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, opacity 0.25s ease;
+}
+
+.ctrl-btn:hover {
+  background: rgba(26, 42, 74, 0.78);
+  border-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+.ctrl-btn:active {
+  transform: scale(0.95);
+}
+
+.ctrl-btn.ctrl-icon-only {
+  width: 36px;
+  padding: 0;
+  justify-content: center;
+}
+
+.ctrl-btn.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+  display: none;
+}
+
+/* ==========================================================================
+   STAGE CONTAINER & LAYERS
+   ========================================================================== */
+
+.app-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.stage-layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px clamp(76px, 12vh, 118px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.55s ease, visibility 0.55s ease;
+}
+
+.stage-layer.active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* ==========================================================================
+   STAGE 1: PIN PASSCODE LOCK SCREEN
+   ========================================================================== */
+
+.pin-card {
+  width: min(306px, 90vw);
+  padding: 28px 24px 26px;
+  border-radius: 26px;
+  background: var(--pin-card-bg);
+  border: 1px solid var(--pin-card-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.52),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  text-align: center;
+  transform: translateY(0) scale(1);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+}
+
+.pin-card.unlocking {
+  transform: scale(0.92) translateY(-10px);
+  opacity: 0;
+}
+
+.pin-card.shake {
+  animation: cardShake 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes cardShake {
+  10%, 90% { transform: translateX(-3px); }
+  20%, 80% { transform: translateX(5px); }
+  30%, 50%, 70% { transform: translateX(-7px); }
+  40%, 60% { transform: translateX(7px); }
+}
+
+.pin-title {
+  font-size: 1.32rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #f4f8ff;
+  margin-bottom: 18px;
+}
+
+.pin-dots {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-bottom: 10px;
+}
+
+.pin-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pin-dot.filled {
+  background: var(--accent-green);
+  border-color: #6ef0a4;
+  transform: scale(1.16);
+  box-shadow: 0 0 12px var(--accent-green-glow);
+}
+
+.pin-dot.error {
+  background: var(--accent-danger);
+  border-color: #ff99a4;
+  box-shadow: 0 0 12px rgba(255, 92, 108, 0.7);
+}
+
+.pin-error {
+  min-height: 20px;
+  margin-bottom: 12px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: #ff8a96;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.pin-error.visible {
+  opacity: 1;
+}
+
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px 14px;
+  max-width: 236px;
+  margin: 0 auto;
+}
+
+.key-btn {
+  height: 54px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--key-bg);
+  color: #f6f9ff;
+  font-family: var(--font-ui);
+  font-size: 1.24rem;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s ease, transform 0.12s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.key-btn:hover {
+  background: var(--key-bg-hover);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.key-btn:active,
+.key-btn.pressed {
+  transform: scale(0.92);
+  background: var(--key-bg-active);
+  border-color: rgba(46, 204, 113, 0.5);
+  box-shadow: 0 0 14px rgba(46, 204, 113, 0.25);
+}
+
+.key-delete {
+  color: #ff6b7a;
+  background: rgba(255, 92, 108, 0.1);
+  border-color: rgba(255, 92, 108, 0.18);
+}
+
+.key-delete:hover {
+  background: rgba(255, 92, 108, 0.22);
+  border-color: rgba(255, 92, 108, 0.35);
+}
+
+.key-spacer {
+  display: block;
+}
+
+/* ==========================================================================
+   STAGE 2: INTERACTIVE TREE HITBOX
+   ========================================================================== */
+
+.tree-hitbox {
+  width: min(360px, 76vw);
+  height: min(64vh, 520px);
+  margin-top: 2vh;
+  background: transparent;
+  border: none;
+  border-radius: 50% 50% 35% 35%;
+  cursor: pointer;
+  outline: none;
+}
+
+.tree-hitbox:focus-visible {
+  box-shadow: 0 0 0 2px rgba(255, 232, 150, 0.45);
+}
+
+/* ==========================================================================
+   STAGE 3: TYPEWRITER LETTER MODAL
+   ========================================================================== */
+
+.letter-card {
+  width: min(510px, 90vw);
+  min-height: 230px;
+  padding: clamp(26px, 4vw, 36px) clamp(22px, 4vw, 36px) clamp(24px, 3.6vw, 30px);
+  border-radius: 22px;
+  background: var(--letter-bg);
+  border: 1.5px solid var(--letter-border);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    0 24px 68px rgba(0, 0, 0, 0.6),
+    0 0 32px var(--letter-glow),
+    inset 0 1px 0 rgba(164, 255, 202, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  transform: scale(0.94) translateY(14px);
+  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease;
+  cursor: pointer;
+}
+
+#stage-letter.active .letter-card {
+  transform: scale(1) translateY(0);
+}
+
+.letter-title {
+  text-align: center;
+  font-size: clamp(1.22rem, 2.5vw, 1.48rem);
+  font-weight: 600;
+  color: #f1fff7;
+  margin-bottom: 18px;
+  letter-spacing: 0.015em;
+  text-shadow: 0 0 18px rgba(98, 240, 165, 0.25);
+}
+
+.letter-body {
+  font-size: clamp(0.95rem, 1.8vw, 1.06rem);
+  line-height: 1.72;
+  color: rgba(236, 252, 242, 0.92);
+  font-weight: 400;
+  min-height: 92px;
+  white-space: pre-wrap;
+}
+
+.letter-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  background: #8ff5bc;
+  margin-left: 2px;
+  vertical-align: -2px;
+  animation: blinkCursor 0.72s steps(1) infinite;
+}
+
+.letter-cursor.done {
+  opacity: 0;
+  animation: none;
+}
+
+@keyframes blinkCursor {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.letter-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+  min-height: 40px;
+}
+
+.letter-close-btn {
+  padding: 9px 30px;
+  border-radius: 999px;
+  border: 1px solid rgba(132, 255, 190, 0.4);
+  background: var(--letter-btn-bg);
+  color: #ffffff;
+  font-family: var(--font-ui);
+  font-size: 0.92rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(10px) scale(0.94);
+  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(46, 204, 113, 0.35);
+  transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+}
+
+.letter-close-btn.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.letter-close-btn:hover {
+  box-shadow: 0 10px 28px rgba(46, 204, 113, 0.55);
+  transform: translateY(-2px) scale(1.03);
+}
+
+.letter-close-btn:active {
+  transform: scale(0.96);
+}
+
+/* ==========================================================================
+   STAGE 4: HEART PHOTO COLLAGE
+   ========================================================================== */
+
+.heart-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.heart-grid {
+  --tile: clamp(32px, min(7.6vw, 8.2vh), 64px);
+  --gap: clamp(4px, 0.7vw, 7px);
+  display: grid;
+  grid-template-columns: repeat(9, var(--tile));
+  grid-template-rows: repeat(8, var(--tile));
+  gap: var(--gap);
+  position: relative;
+  filter: drop-shadow(0 0 28px rgba(255, 145, 195, 0.22));
+}
+
+.heart-tile {
+  position: relative;
+  border: none;
+  padding: 0;
+  border-radius: clamp(6px, 0.9vw, 10px);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  outline: none;
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    0 0 0 1.5px rgba(255, 255, 255, 0.34);
+  opacity: 0;
+  transform: scale(0.25) rotate(var(--start-rot, 0deg));
+  transition:
+    transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.28s ease,
+    filter 0.28s ease;
+}
+
+.heart-tile.pop-in {
+  animation: tilePopIn 0.62s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+  animation-delay: var(--delay, 0ms);
+}
+
+@keyframes tilePopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.22) translateY(16px);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.06) translateY(-2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.heart-tile.heart-center {
+  border-radius: clamp(10px, 1.3vw, 15px);
+  box-shadow:
+    0 12px 34px rgba(0, 0, 0, 0.62),
+    0 0 0 2.5px rgba(255, 232, 240, 0.72),
+    0 0 26px rgba(255, 130, 185, 0.42);
+  z-index: 2;
+}
+
+.heart-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+
+.heart-tile::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, transparent 55%);
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.heart-tile:hover,
+.heart-tile:focus-visible {
+  z-index: 8;
+  transform: scale(1.16);
+  box-shadow:
+    0 14px 32px rgba(0, 0, 0, 0.65),
+    0 0 0 2px #ffffff,
+    0 0 22px rgba(255, 170, 210, 0.75);
+}
+
+.heart-tile.heart-center:hover,
+.heart-tile.heart-center:focus-visible {
+  transform: scale(1.05);
+}
+
+.heart-tile:hover img {
+  transform: scale(1.06);
+}
+
+.heart-tile:hover::after {
+  opacity: 0.12;
+}
+
+/* Gentle breathing pulse on the whole heart once formed */
+.heart-grid.breathing {
+  animation: heartBeat 4.2s ease-in-out infinite;
+}
+
+@keyframes heartBeat {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.018); }
+}
+
+/* ==========================================================================
+   STAGE 5: FULLSCREEN PHOTO LIGHTBOX
+   ========================================================================== */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(5, 10, 22, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 64px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.32s ease, visibility 0.32s ease;
+}
+
+.lightbox.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.lb-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  max-width: min(84vw, 640px);
+  max-height: 86vh;
+}
+
+.lb-frame {
+  position: relative;
+  border-radius: 20px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow:
+    0 28px 80px rgba(0, 0, 0, 0.75),
+    0 0 0 1.5px rgba(255, 255, 255, 0.2),
+    0 0 42px rgba(255, 150, 200, 0.2);
+  transform: scale(0.92);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lightbox.open .lb-frame {
+  transform: scale(1);
+}
+
+.lb-img {
+  display: block;
+  max-width: min(82vw, 600px);
+  max-height: 74vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  opacity: 1;
+  transition: opacity 0.22s ease, transform 0.26s ease;
+}
+
+.lb-img.switching {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.lb-btn {
+  position: fixed;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.18s ease, border-color 0.2s ease;
+}
+
+.lb-btn:hover {
+  background: rgba(255, 255, 255, 0.22);
+  border-color: rgba(255, 255, 255, 0.42);
+  transform: scale(1.08);
+}
+
+.lb-btn:active {
+  transform: scale(0.94);
+}
+
+.lb-close {
+  top: clamp(16px, 3vh, 28px);
+  right: clamp(16px, 3vw, 28px);
+}
+
+.lb-prev {
+  left: clamp(12px, 3vw, 32px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.lb-prev:hover {
+  transform: translateY(-50%) scale(1.08);
+}
+
+.lb-next {
+  right: clamp(12px, 3vw, 32px);
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.lb-next:hover {
+  transform: translateY(-50%) scale(1.08);
+}
+
+.lb-footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.lb-dots {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.lb-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+  cursor: pointer;
+  border: none;
+  padding: 0;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.lb-dot.active {
+  background: #ffffff;
+  transform: scale(1.35);
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
+}
+
+.lb-counter {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: rgba(244, 248, 255, 0.72);
+  letter-spacing: 0.04em;
+}
+
+/* ==========================================================================
+   RESPONSIVE TWEAKS
+   ========================================================================== */
+
+@media (max-width: 600px) {
+  .ctrl-label {
+    display: none;
+  }
+
+  .ctrl-btn {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .heart-grid {
+    --tile: clamp(29px, 9.2vw, 42px);
+    --gap: 3.5px;
+  }
+
+  .lightbox {
+    padding: 20px 14px;
+  }
+
+  .lb-nav {
+    width: 38px;
+    height: 38px;
+    background: rgba(12, 20, 38, 0.7);
+  }
+
+  .lb-prev {
+    left: 10px;
+  }
+
+  .lb-next {
+    right: 10px;
+  }
+}

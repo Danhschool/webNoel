@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <title>Merry Christmas 🎄</title>
+
+  <meta name="description" content="Món quà Giáng Sinh bí mật với cây thông ánh sáng, lời chúc ngọt ngào và trái tim kỷ niệm.">
+  <meta name="theme-color" content="#071124">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="🎄 Merry Christmas · Món Quà Giáng Sinh Bí Mật">
+  <meta property="og:description" content="Nhập mật khẩu bí mật để mở ra thế giới Giáng Sinh dành riêng cho bạn!">
+  <meta property="og:locale" content="vi_VN">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎄</text></svg>">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body class="theme-midnight">
+  <!-- Background Canvas: Twinkling Stars, Falling Snow & Glowing Butterflies -->
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+  <!-- Foreground Scene Canvas: Particle Christmas Tree / Future Custom Scenes -->
+  <canvas id="scene-canvas" aria-hidden="true"></canvas>
+
+  <!-- Subtle Floating Top Controls -->
+  <div class="top-controls" aria-label="Điều khiển nhanh">
+    <button id="btn-replay" class="ctrl-btn hidden" type="button" title="Xem lại hiệu ứng cây thông">
+      <span class="ctrl-icon" aria-hidden="true">🎄</span>
+      <span class="ctrl-label">Xem lại</span>
+    </button>
+    <button id="btn-change-pass" class="ctrl-btn hidden" type="button" title="Quay lại màn hình nhập mật khẩu">
+      <span class="ctrl-icon" aria-hidden="true">🔑</span>
+      <span class="ctrl-label">Đổi mã</span>
+    </button>
+    <button id="btn-sound" class="ctrl-btn ctrl-icon-only" type="button" title="Bật / Tắt nhạc nền" aria-pressed="true">
+      <span id="sound-icon" aria-hidden="true">🔊</span>
+    </button>
+  </div>
+
+  <!-- Main Stage Wrapper -->
+  <main id="app" class="app-stage">
+    <!-- STAGE 1: Passcode Lock Screen -->
+    <section id="stage-lock" class="stage-layer active" aria-label="Màn hình nhập mật khẩu">
+      <div id="pin-card" class="pin-card">
+        <h1 class="pin-title">Nhập pass nha</h1>
+
+        <div id="pin-dots" class="pin-dots" role="status" aria-live="polite" aria-label="Trạng thái nhập mật khẩu">
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+          <span class="pin-dot"></span>
+        </div>
+
+        <p id="pin-error" class="pin-error" aria-live="assertive"></p>
+
+        <div class="keypad" role="group" aria-label="Bàn phím số">
+          <button type="button" class="key-btn" data-key="1">1</button>
+          <button type="button" class="key-btn" data-key="2">2</button>
+          <button type="button" class="key-btn" data-key="3">3</button>
+          <button type="button" class="key-btn" data-key="4">4</button>
+          <button type="button" class="key-btn" data-key="5">5</button>
+          <button type="button" class="key-btn" data-key="6">6</button>
+          <button type="button" class="key-btn" data-key="7">7</button>
+          <button type="button" class="key-btn" data-key="8">8</button>
+          <button type="button" class="key-btn" data-key="9">9</button>
+          <span class="key-spacer" aria-hidden="true"></span>
+          <button type="button" class="key-btn" data-key="0">0</button>
+          <button type="button" class="key-btn key-delete" data-key="del" aria-label="Xóa số vừa nhập">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+              <line x1="18" y1="9" x2="12" y2="15"></line>
+              <line x1="12" y1="9" x2="18" y2="15"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAGE 2: Interactive Hitbox for Tree / Scene -->
+    <section id="stage-scene" class="stage-layer" aria-label="Cảnh cây thông Noel">
+      <button id="tree-hitbox" class="tree-hitbox" type="button" aria-label="Chạm vào cây thông Noel để mở lời chúc"></button>
+    </section>
+
+    <!-- STAGE 3: Typewriter Letter Modal -->
+    <section id="stage-letter" class="stage-layer" aria-label="Thiệp lời chúc Giáng Sinh">
+      <article id="letter-card" class="letter-card" title="Chạm vào thiệp để hiện nhanh toàn bộ chữ">
+        <h2 id="letter-title" class="letter-title"></h2>
+        <p id="letter-body" class="letter-body">
+          <span id="letter-text"></span><span id="letter-cursor" class="letter-cursor" aria-hidden="true"></span>
+        </p>
+        <div class="letter-actions">
+          <button id="btn-close-letter" class="letter-close-btn" type="button">Đóng</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- STAGE 4: Heart Photo Collage -->
+    <section id="stage-gallery" class="stage-layer" aria-label="Lưới ảnh hình trái tim">
+      <div id="heart-wrapper" class="heart-wrapper">
+        <div id="heart-grid" class="heart-grid" role="list" aria-label="Bộ ảnh kỷ niệm xếp hình trái tim"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- STAGE 5: Fullscreen Lightbox Modal -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Xem ảnh phóng to">
+    <button id="lb-close" class="lb-btn lb-close" type="button" aria-label="Đóng xem ảnh">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <line x1="18" y1="6" x2="6" y2="18"></line>
+        <line x1="6" y1="6" x2="18" y2="18"></line>
+      </svg>
+    </button>
+
+    <button id="lb-prev" class="lb-btn lb-nav lb-prev" type="button" aria-label="Ảnh trước">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="15 18 9 12 15 6"></polyline>
+      </svg>
+    </button>
+
+    <div class="lb-content">
+      <div class="lb-frame">
+        <img id="lb-img" class="lb-img" src="" alt="Ảnh kỷ niệm Giáng Sinh">
+      </div>
+      <div class="lb-footer">
+        <div id="lb-dots" class="lb-dots" aria-hidden="true"></div>
+        <span id="lb-counter" class="lb-counter">1 / 6</span>
+      </div>
+    </div>
+
+    <button id="lb-next" class="lb-btn lb-nav lb-next" type="button" aria-label="Ảnh tiếp theo">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="9 18 15 12 9 6"></polyline>
+      </svg>
+    </button>
+  </div>
+
+  <!-- Bottom Wavy Snow Hills + Interactive Prompt -->
+  <div class="snow-ground" aria-hidden="true">
+    <svg class="snow-svg" viewBox="0 0 1440 130" preserveAspectRatio="none">
+      <path class="snow-hill-back" d="M0,78 C220,26 430,96 700,56 C980,14 1210,82 1440,42 L1440,130 L0,130 Z"></path>
+      <path class="snow-hill-front" d="M0,92 C260,52 520,104 820,74 C1090,48 1280,94 1440,66 L1440,130 L0,130 Z"></path>
+    </svg>
+    <p id="scene-hint" class="scene-hint" aria-live="polite"></p>
+  </div>
+
+  <!-- Modular Scripts (No Build Step Required) -->
+  <script src="./js/profiles.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/snow-bg.js"></script>
+  <script src="./js/scenes/particle-tree.js"></script>
+  <script src="./js/gallery.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
