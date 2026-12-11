@@ -349,11 +349,11 @@
     startSceneStage();
   });
 
-  // Optional URL prefill: ?name=Khang
+  // Optional URL prefill: ?name=Khang (no length limit)
   const params = new URLSearchParams(window.location.search);
   const queryName = params.get('name');
   if (queryName) {
-    nameInput.value = queryName.trim().slice(0, 14);
+    nameInput.value = queryName.trim();
   }
 
   // Initialize cleanly at Stage 1

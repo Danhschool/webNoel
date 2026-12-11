@@ -1,10 +1,9 @@
 /* ==========================================================================
-   SCENE MODULE: PARTICLE CHRISTMAS TREE + NAME PYRAMID + GOLDEN STAR
-   Kết hợp cây thông hạt ánh sáng rực rỡ với:
-   - Ngôi sao vàng 5 cánh phát sáng trên đỉnh cây thông
-   - Tháp chữ tên người nhập (VD: K / KH / KHA / KHAN / KHANG) màu xanh nổi bật
-   - Thân gỗ bo tròn bóng mượt + hộp quà dưới gốc
-   Chạm vào cây thông để tất cả bung tan thành bụi sao!
+   SCENE MODULE: PARTICLE CHRISTMAS TREE + LUMINOUS SWINGING NAME PYRAMID
+   - Không giới hạn số lượng ký tự: tự động căn kích cỡ chữ vừa khít dáng nón cây thông
+   - Mỗi chữ cái được tạo thành từ các hạt ánh sáng (fairy lights) + quầng đèn LED
+   - Từng chữ được treo bằng dây chỉ vàng mảnh và đung đưa nhịp con lắc theo gió đông
+   - Chạm vào cây thông: cả cây lẫn toàn bộ hạt ánh sáng của chữ cái bung tỏa thành bụi sao!
    ========================================================================== */
 
 (function () {
@@ -12,6 +11,10 @@
 
   const canvas = document.getElementById('scene-canvas');
   const ctx = canvas.getContext('2d');
+
+  // Reusable offscreen canvas for sampling crisp light dots from any Unicode glyph
+  const glyphCanvas = document.createElement('canvas');
+  const glyphCtx = glyphCanvas.getContext('2d', { willReadFrequently: true });
 
   let width = window.innerWidth;
   let height = window.innerHeight;
@@ -25,11 +28,13 @@
   let treeGeom = null;
   let currentName = 'NOEL';
   let nameRows = ['N', 'NO', 'NOE', 'NOEL'];
+  let hangingLayout = null; // Precomputed layout & sampled light dots for every hanging letter
   let onFormedCallback = null;
   let onDissolvedCallback = null;
 
-  const FOLIAGE_COLORS = ['#147542', '#1b9654', '#23b564', '#4cd985', '#0f5c34', '#7eedaa'];
+  const FOLIAGE_COLORS = ['#0f5e35', '#157c46', '#1c9a57', '#35bd73', '#0b4728', '#5fd994'];
   const ORNAMENT_COLORS = ['#ffd166', '#ff5d73', '#66d9ff', '#ff9ecd', '#ffffff', '#ffae42'];
+  const LIGHT_LETTER_COLORS = ['#ffffff', '#fff7cc', '#ffe082', '#c8ffdc', '#fff1a8', '#e6fff2'];
   const GIFT_PALETTES = [
     { box: '#e63946', ribbon: '#ffd166' },
     { box: '#2a9d8f', ribbon: '#fff3b0' },
@@ -37,7 +42,7 @@
     { box: '#a855f7', ribbon: '#fde047' }
   ];
 
-  // Build progressive pyramid rows from entered name:
+  // Build progressive pyramid rows with NO character limit:
   // "Khang" -> ["K", "KH", "KHA", "KHAN", "KHANG"]
   function buildNameRows(rawName) {
     const clean = (rawName || 'NOEL')
@@ -48,24 +53,11 @@
     const rows = [];
 
     for (let i = 1; i <= chars.length; i++) {
-      if (chars[i - 1] === ' ') continue; // skip trailing space rows
+      if (chars[i - 1] === ' ') continue;
       rows.push(chars.slice(0, i).join(''));
     }
 
-    if (rows.length === 0) return ['N', 'NO', 'NOE', 'NOEL'];
-
-    // If a very long name (> 10 non-space chars), sample cleanly while keeping first & full name
-    if (rows.length > 10) {
-      const compact = [];
-      const step = (rows.length - 1) / 9;
-      for (let k = 0; k < 9; k++) {
-        compact.push(rows[Math.round(k * step)]);
-      }
-      compact.push(rows[rows.length - 1]);
-      return compact;
-    }
-
-    return rows;
+    return rows.length > 0 ? rows : ['N', 'NO', 'NOE', 'NOEL'];
   }
 
   function resize() {
@@ -80,6 +72,7 @@
 
     if (state === 'forming' || state === 'idle') {
       buildTreeParticles(state === 'idle');
+      buildHangingLettersLayout();
     }
   }
 
@@ -97,6 +90,187 @@
     return { centerX, topY, baseY, treeHeight, treeWidth, sizeScale, trunkH, trunkW };
   }
 
+  // =========================================================================
+  // AUTO-FIT HANGING LIGHT-LETTER ENGINE (UNLIMITED LENGTH + FAIRY-LIGHT DOTS)
+  // =========================================================================
+
+  function sampleGlyphLightPoints(ch, fontSize, fontStr, maxPoints) {
+    if (ch === ' ') return [];
+
+    const pad = Math.ceil(fontSize * 0.42);
+    const boxW = Math.max(16, Math.ceil(fontSize * 1.45 + pad * 2));
+    const boxH = Math.max(16, Math.ceil(fontSize * 1.55 + pad * 2));
+
+    glyphCanvas.width = boxW;
+    glyphCanvas.height = boxH;
+    glyphCtx.clearRect(0, 0, boxW, boxH);
+    glyphCtx.font = fontStr;
+    glyphCtx.textAlign = 'center';
+    glyphCtx.textBaseline = 'middle';
+    glyphCtx.fillStyle = '#ffffff';
+    glyphCtx.fillText(ch, boxW * 0.5, boxH * 0.54);
+
+    const img = glyphCtx.getImageData(0, 0, boxW, boxH).data;
+    const candidates = [];
+    const step = fontSize >= 44 ? 3 : fontSize >= 24 ? 2 : 1;
+
+    for (let y = 0; y < boxH; y += step) {
+      for (let x = 0; x < boxW; x += step) {
+        const a = img[(y * boxW + x) * 4 + 3];
+        if (a > 115) {
+          candidates.push({
+            dx: x - boxW * 0.5,
+            dy: y - boxH * 0.54
+          });
+        }
+      }
+    }
+
+    if (candidates.length === 0) return [];
+
+    // Evenly subsample to stay within our silky-smooth 60fps light-dot budget
+    const pts = [];
+    const stride = candidates.length > maxPoints ? candidates.length / maxPoints : 1;
+    for (let i = 0; i < candidates.length && pts.length < maxPoints; i += stride) {
+      const c = candidates[Math.floor(i)];
+      pts.push({
+        dx: c.dx + (Math.random() - 0.5) * 0.85,
+        dy: c.dy + (Math.random() - 0.5) * 0.85,
+        r: Math.max(0.75, Math.min(2.3, fontSize * (0.028 + Math.random() * 0.022))),
+        color: LIGHT_LETTER_COLORS[Math.floor(Math.random() * LIGHT_LETTER_COLORS.length)],
+        twinkleSpeed: 2.6 + Math.random() * 4.8,
+        twinklePhase: Math.random() * Math.PI * 2
+      });
+    }
+
+    return pts;
+  }
+
+  function buildHangingLettersLayout() {
+    if (!treeGeom || !nameRows.length) {
+      hangingLayout = null;
+      return;
+    }
+
+    const { centerX, topY, baseY, treeHeight, treeWidth, trunkH, sizeScale } = treeGeom;
+    const rows = nameRows;
+    const rowCount = rows.length;
+
+    const pyramidTop = topY + Math.max(54 * sizeScale, treeHeight * 0.13);
+    const pyramidBottom = baseY - trunkH - treeHeight * 0.04;
+    const availH = Math.max(90, pyramidBottom - pyramidTop);
+    const rowStep = availH / rowCount;
+
+    // 1. Auto-calculate ideal fontSize so EVERY row fits neatly inside the tree cone
+    //    regardless of whether the name has 2 letters or 40+ letters!
+    const refSize = 64;
+    const refFont = `700 ${refSize}px 'Fredoka', 'Be Vietnam Pro', sans-serif`;
+    ctx.save();
+    ctx.font = refFont;
+
+    let bestFontSize = Math.min(rowStep * 0.78, 74 * sizeScale);
+    const letterGapRatio = 0.09; // breathing room so hanging letters can swing freely
+
+    for (let r = 0; r < rowCount; r++) {
+      const chars = Array.from(rows[r]);
+      let refRowWidth = 0;
+      for (let c = 0; c < chars.length; c++) {
+        const w = chars[c] === ' ' ? refSize * 0.34 : ctx.measureText(chars[c]).width;
+        refRowWidth += w + (c < chars.length - 1 ? refSize * letterGapRatio : 0);
+      }
+
+      // Cone width available at this vertical tier of the Christmas tree
+      const rowNorm = (r + 0.65) / rowCount;
+      const coneWidthAtRow = treeWidth * (0.28 + 0.68 * rowNorm);
+      const maxRowWidth = Math.min(width * 0.86, Math.max(coneWidthAtRow, 46));
+
+      if (refRowWidth > 0) {
+        const fitSize = (maxRowWidth / refRowWidth) * refSize;
+        if (fitSize < bestFontSize) {
+          bestFontSize = fitSize;
+        }
+      }
+    }
+
+    // Never collapse below readable minimum while adapting cleanly to huge strings
+    const fontSize = Math.max(7.5, bestFontSize);
+    const fontStr = `700 ${fontSize}px 'Fredoka', 'Be Vietnam Pro', sans-serif`;
+    ctx.font = fontStr;
+
+    // 2. Determine light-dot budget per character instance based on total hanging letters
+    let totalLetters = 0;
+    for (let r = 0; r < rowCount; r++) {
+      totalLetters += Array.from(rows[r]).filter((ch) => ch !== ' ').length;
+    }
+    const maxTotalDots = width < 600 ? 1500 : 2500;
+    const dotsPerGlyph = Math.max(
+      7,
+      Math.min(95, Math.floor(maxTotalDots / Math.max(1, totalLetters)))
+    );
+
+    // 3. Sample each unique character once for fast, crisp light-letter rendering
+    const glyphCache = new Map();
+    const gap = fontSize * letterGapRatio;
+    const stringLen = Math.max(5, Math.min(20, rowStep * 0.22));
+    const letterItems = [];
+
+    for (let r = 0; r < rowCount; r++) {
+      const chars = Array.from(rows[r]);
+      const widths = chars.map((ch) => (ch === ' ' ? fontSize * 0.34 : ctx.measureText(ch).width));
+      const totalRowW =
+        widths.reduce((sum, w) => sum + w, 0) + Math.max(0, chars.length - 1) * gap;
+
+      const rowCenterY = pyramidTop + (r + 0.54) * rowStep;
+      let cursorX = centerX - totalRowW * 0.5;
+
+      for (let c = 0; c < chars.length; c++) {
+        const ch = chars[c];
+        const w = widths[c];
+        const letterCenterX = cursorX + w * 0.5;
+        cursorX += w + gap;
+
+        if (ch === ' ') continue;
+
+        if (!glyphCache.has(ch)) {
+          glyphCache.set(ch, sampleGlyphLightPoints(ch, fontSize, fontStr, dotsPerGlyph));
+        }
+
+        const hangOffsetY = fontSize * 0.52 + stringLen;
+        const pivotX = letterCenterX;
+        const pivotY = rowCenterY - hangOffsetY;
+
+        letterItems.push({
+          ch,
+          rowIndex: r,
+          colIndex: c,
+          pivotX,
+          pivotY,
+          hangOffsetY,
+          stringLen,
+          points: glyphCache.get(ch),
+          // Independent natural ornament pendulum physics
+          swingFreq: 1.45 + ((r * 7 + c * 13) % 11) * 0.085,
+          swingPhase: (r * 0.9 + c * 1.15) + Math.random() * 0.7,
+          swingAmp: 0.085 + Math.random() * 0.09, // ~5° to 10° gentle realistic hanging sway
+          revealStart: 0.75 + (r / Math.max(1, rowCount)) * 0.95 + c * 0.03
+        });
+      }
+    }
+
+    ctx.restore();
+
+    hangingLayout = {
+      fontSize,
+      fontStr,
+      rowCount,
+      letters: letterItems
+    };
+  }
+
+  // =========================================================================
+  // PARTICLE CHRISTMAS TREE GEOMETRY
+  // =========================================================================
+
   function buildTreeParticles(instant = false) {
     treeGeom = computeTreeGeometry();
     const { centerX, topY, baseY, treeHeight, treeWidth, sizeScale, trunkH } = treeGeom;
@@ -104,8 +278,8 @@
     const foliageSpan = foliageBottomY - (topY + 30 * sizeScale);
     const list = [];
 
-    // 1. Lush Pine Foliage Particles (tiered conical silhouette)
-    const foliageCount = width < 600 ? 1250 : 2050;
+    // 1. Lush Deep Pine Foliage Particles (gives rich dark contrast behind glowing light letters!)
+    const foliageCount = width < 600 ? 1200 : 1950;
     for (let i = 0; i < foliageCount; i++) {
       const u = Math.pow(Math.random(), 0.7);
       const y = topY + 30 * sizeScale + u * foliageSpan;
@@ -118,17 +292,17 @@
       const tx = centerX + Math.cos(angle) * maxRadius * radial;
       const ty = y + Math.sin(angle) * maxRadius * 0.085;
 
-      const isSnowTip = Math.random() < 0.14 && radial > 0.72;
+      const isSnowTip = Math.random() < 0.13 && radial > 0.74;
       const color = isSnowTip
         ? '#e8f7ff'
         : FOLIAGE_COLORS[Math.floor(Math.random() * FOLIAGE_COLORS.length)];
-      const baseR = isSnowTip ? 1.55 + Math.random() * 1.5 : 1.2 + Math.random() * 2.05;
+      const baseR = isSnowTip ? 1.5 + Math.random() * 1.45 : 1.15 + Math.random() * 1.95;
 
       list.push(makeParticle(tx, ty, color, baseR * sizeScale, 'foliage', instant));
     }
 
     // 2. Spiraling Golden Garland & Twinkling Fairy Lights
-    const garlandCount = width < 600 ? 200 : 320;
+    const garlandCount = width < 600 ? 190 : 300;
     for (let i = 0; i < garlandCount; i++) {
       const u = i / garlandCount;
       const y = topY + 34 * sizeScale + u * (foliageSpan - 12 * sizeScale);
@@ -142,19 +316,19 @@
 
       const isGold = i % 3 !== 0;
       const color = isGold ? '#ffe082' : ORNAMENT_COLORS[i % ORNAMENT_COLORS.length];
-      const baseR = isGold ? 1.8 + Math.random() * 1.25 : 2.4 + Math.random() * 1.45;
+      const baseR = isGold ? 1.75 + Math.random() * 1.2 : 2.3 + Math.random() * 1.4;
       list.push(makeParticle(tx, ty, color, baseR * sizeScale, 'light', instant));
     }
 
     // 3. Random Glowing Ornaments across the tree
-    const ornamentCount = width < 600 ? 70 : 120;
+    const ornamentCount = width < 600 ? 68 : 112;
     for (let i = 0; i < ornamentCount; i++) {
       const u = 0.12 + Math.random() * 0.84;
       const y = topY + 30 * sizeScale + u * foliageSpan;
       const maxR = (treeWidth * 0.46) * u;
       const tx = centerX + (Math.random() * 2 - 1) * maxR;
       const color = ORNAMENT_COLORS[Math.floor(Math.random() * ORNAMENT_COLORS.length)];
-      list.push(makeParticle(tx, y, color, (2.5 + Math.random() * 1.9) * sizeScale, 'ornament', instant));
+      list.push(makeParticle(tx, y, color, (2.4 + Math.random() * 1.8) * sizeScale, 'ornament', instant));
     }
 
     // 4. Festive Gift Boxes flanking the glossy wooden trunk at the base
@@ -223,14 +397,8 @@
     return 1 - Math.pow(1 - t, 3);
   }
 
-  function easeOutBack(t) {
-    const c1 = 1.70158;
-    const c3 = c1 + 1;
-    return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-  }
-
   // =========================================================================
-  // DECORATIVE OVERLAYS: GOLDEN STAR AURA, NAME PYRAMID, GLOSSY WOODEN TRUNK
+  // RENDERERS: STAR AURA, GLOSSY TRUNK, HANGING LIGHT-BUILT LETTERS
   // =========================================================================
 
   function drawStarGlow(time, intensity) {
@@ -253,7 +421,6 @@
     ctx.restore();
   }
 
-  // Cute glossy rounded brown tree trunk beneath the bottom name row (like reference)
   function drawGlossyTrunk(progress, fadeAlpha) {
     if (!treeGeom || progress <= 0.01 || fadeAlpha <= 0.01) return;
     const { centerX, baseY, trunkW, trunkH, sizeScale } = treeGeom;
@@ -276,7 +443,6 @@
     grad.addColorStop(0.72, '#a64212');
     grad.addColorStop(1, '#6f2608');
 
-    // Capsule / rounded pillar shape
     ctx.beginPath();
     ctx.moveTo(x + r, y);
     ctx.lineTo(x + w - r, y);
@@ -295,7 +461,6 @@
     ctx.lineWidth = Math.max(1.8, 2.2 * sizeScale);
     ctx.stroke();
 
-    // Glossy left highlight strip (matches the cute illustrated trunk look!)
     ctx.shadowBlur = 0;
     ctx.strokeStyle = 'rgba(255, 222, 185, 0.45)';
     ctx.lineWidth = Math.max(2.2, w * 0.13);
@@ -308,81 +473,108 @@
     ctx.restore();
   }
 
-  // Viral festive green Name Pyramid embedded across the Christmas tree
-  function drawNamePyramid(time, elapsed, isForming, fadeAlpha, explodeScale) {
-    if (!treeGeom || !nameRows.length || fadeAlpha <= 0.01) return;
-    const { centerX, topY, baseY, treeHeight, treeWidth, trunkH, sizeScale } = treeGeom;
+  // Draw hanging letters made of glowing fairy-light dots + luminous light filament,
+  // each pivoting from its golden thread like a real hanging Christmas tree ornament!
+  function drawHangingLightLetters(time, elapsed, isForming, fadeAlpha) {
+    if (!hangingLayout || fadeAlpha <= 0.01) return;
+    const { fontSize, fontStr, letters } = hangingLayout;
+    const glowBlur = Math.max(6, Math.min(20, fontSize * 0.36));
 
-    const rows = nameRows;
-    const count = rows.length;
-    const pyramidTop = topY + Math.max(58 * sizeScale, treeHeight * 0.145);
-    const pyramidBottom = baseY - trunkH - treeHeight * 0.045;
-    const availH = Math.max(80, pyramidBottom - pyramidTop);
-    const rowStep = availH / count;
-
-    // Fit font size cleanly to both vertical slot and widest bottom row
-    let fontSize = Math.min(rowStep * 0.88, 78 * sizeScale);
-    const maxRowText = rows[count - 1];
     ctx.save();
-    ctx.font = `700 ${fontSize}px 'Fredoka', 'Be Vietnam Pro', sans-serif`;
-    const measuredW = ctx.measureText(maxRowText).width || 1;
-    const maxAllowedW = Math.min(width * 0.82, treeWidth * 0.92);
-    if (measuredW > maxAllowedW) {
-      fontSize *= maxAllowedW / measuredW;
-    }
-    fontSize = Math.max(18, fontSize);
-
-    ctx.font = `700 ${fontSize}px 'Fredoka', 'Be Vietnam Pro', sans-serif`;
+    ctx.font = fontStr;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
 
-    const strokeW = Math.max(4.5, fontSize * 0.155);
+    for (let i = 0; i < letters.length; i++) {
+      const item = letters[i];
 
-    for (let i = 0; i < count; i++) {
-      const text = rows[i];
-
-      // Stagger row reveal from top -> bottom during forming stage
-      let rowProgress = 1;
+      let prog = 1;
       if (isForming) {
-        const startT = 0.85 + (i / Math.max(1, count)) * 0.85;
-        rowProgress = Math.max(0, Math.min(1, (elapsed - startT) / 0.42));
+        prog = Math.max(0, Math.min(1, (elapsed - item.revealStart) / 0.45));
       }
-      if (rowProgress <= 0.01) continue;
+      if (prog <= 0.01) continue;
 
-      const popScale = (isForming ? easeOutBack(rowProgress) : 1) * explodeScale;
-      const rowAlpha = fadeAlpha * Math.min(1, rowProgress * 1.4);
-      const y = pyramidTop + (i + 0.5) * rowStep + Math.sin(time * 2.0 + i * 0.55) * 1.6;
+      const alpha = fadeAlpha * Math.min(1, prog * 1.35);
+
+      // Gentle winter breeze wave rippling across the Christmas tree
+      const breeze = Math.sin(time * 0.85 - item.pivotY * 0.007 - item.pivotX * 0.004) * 0.055;
+      // Extra damped pendulum swing right when each letter lights up & hangs in place
+      const entranceKick = isForming ? Math.sin((1 - prog) * Math.PI * 2.2) * (1 - prog) * 0.28 : 0;
+      const angle = Math.sin(time * item.swingFreq + item.swingPhase) * item.swingAmp + breeze + entranceKick;
 
       ctx.save();
-      ctx.translate(centerX, y);
-      ctx.scale(popScale, popScale);
-      ctx.globalAlpha = rowAlpha;
+      // Pivot at the branch hook so the hanging letter swings authentically from its top!
+      ctx.translate(item.pivotX, item.pivotY);
+      ctx.rotate(angle);
 
-      // 1. Vibrant emerald glow + crisp dark forest outline for maximum legibility
-      ctx.shadowColor = 'rgba(42, 245, 118, 0.78)';
-      ctx.shadowBlur = 18 * sizeScale;
-      ctx.strokeStyle = '#063d1b';
-      ctx.lineWidth = strokeW;
-      ctx.strokeText(text, 0, 0);
+      // 1. Delicate golden hanging thread & tiny luminous clasp bead on the branch
+      const hookAlpha = alpha * 0.72;
+      ctx.strokeStyle = 'rgba(255, 224, 140, 0.78)';
+      ctx.lineWidth = Math.max(0.75, Math.min(1.5, fontSize * 0.03));
+      ctx.globalAlpha = hookAlpha;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, item.stringLen + fontSize * 0.08);
+      ctx.stroke();
 
-      // 2. Plush festive lime-emerald gradient fill (matching the viral photo!)
-      const halfH = fontSize * 0.52;
-      const textGrad = ctx.createLinearGradient(0, -halfH, 0, halfH);
-      const shimmerShift = 0.06 * Math.sin(time * 3.0 - i * 0.7);
-      textGrad.addColorStop(0, '#72ff98');
-      textGrad.addColorStop(Math.max(0.15, Math.min(0.85, 0.45 + shimmerShift)), '#24e060');
-      textGrad.addColorStop(1, '#0db445');
+      // Tiny golden clasp bead at branch attachment point
+      ctx.fillStyle = '#fff3b0';
+      ctx.beginPath();
+      ctx.arc(0, 0, Math.max(1.1, Math.min(2.4, fontSize * 0.055)), 0, Math.PI * 2);
+      ctx.fill();
 
+      // Move down to the letter's hanging center
+      ctx.translate(0, item.hangOffsetY);
+      const scalePop = isForming ? 0.55 + 0.45 * easeOutCubic(prog) : 1;
+      ctx.scale(scalePop, scalePop);
+
+      // 2. Soft translucent luminous light-filament aura (keeps even tiny/accented letters crystal clear)
+      const pulse = 0.86 + 0.14 * Math.sin(time * 3.1 + item.swingPhase);
+      ctx.shadowColor = 'rgba(255, 226, 130, 0.92)';
+      ctx.shadowBlur = glowBlur;
+      ctx.fillStyle = 'rgba(255, 248, 215, 0.26)';
+      ctx.globalAlpha = alpha * pulse;
+      ctx.fillText(item.ch, 0, 0);
+
+      // Delicate bright luminous inner contour filament
+      ctx.strokeStyle = 'rgba(255, 244, 196, 0.62)';
+      ctx.lineWidth = Math.max(0.8, fontSize * 0.036);
+      ctx.strokeText(item.ch, 0, 0);
+
+      // 3. Sparkling fairy-light dots forming the letter out of pure twinkling light!
       ctx.shadowBlur = 0;
-      ctx.fillStyle = textGrad;
-      ctx.fillText(text, 0, 0);
+      const pts = item.points;
+      for (let j = 0; j < pts.length; j++) {
+        const pt = pts[j];
+        const tw = 0.52 + 0.48 * Math.sin(time * pt.twinkleSpeed + pt.twinklePhase);
+        ctx.beginPath();
+        ctx.fillStyle = pt.color;
+        ctx.globalAlpha = alpha * (0.48 + 0.52 * tw);
+        ctx.arc(pt.dx, pt.dy, pt.r * (0.85 + 0.35 * tw), 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-      // 3. Delicate bright candy-rim highlight
-      ctx.strokeStyle = 'rgba(225, 255, 235, 0.42)';
-      ctx.lineWidth = Math.max(1, fontSize * 0.025);
-      ctx.strokeText(text, 0, -fontSize * 0.03);
+      // 4. Occasional pinpoint star-glint on top of the hanging letter
+      const glint = Math.pow(Math.max(0, Math.sin(time * 2.4 + item.swingPhase * 1.7)), 10);
+      if (glint > 0.08 && pts.length > 0) {
+        const anchorPt = pts[0];
+        const gr = Math.max(2.6, Math.min(7, fontSize * 0.14)) * glint;
+        ctx.globalAlpha = alpha * glint;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(anchorPt.dx, anchorPt.dy - gr);
+        ctx.lineTo(anchorPt.dx + gr * 0.25, anchorPt.dy - gr * 0.25);
+        ctx.lineTo(anchorPt.dx + gr, anchorPt.dy);
+        ctx.lineTo(anchorPt.dx + gr * 0.25, anchorPt.dy + gr * 0.25);
+        ctx.lineTo(anchorPt.dx, anchorPt.dy + gr);
+        ctx.lineTo(anchorPt.dx - gr * 0.25, anchorPt.dy + gr * 0.25);
+        ctx.lineTo(anchorPt.dx - gr, anchorPt.dy);
+        ctx.lineTo(anchorPt.dx - gr * 0.25, anchorPt.dy - gr * 0.25);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       ctx.restore();
     }
@@ -452,7 +644,7 @@
 
       drawStarGlow(time, starProg);
       drawGlossyTrunk(trunkProg, 1);
-      drawNamePyramid(time, elapsed, true, 1, 1);
+      drawHangingLightLetters(time, elapsed, true, 1);
       drawShockwaves();
 
       if (allArrived && elapsed >= duration) {
@@ -490,17 +682,16 @@
       }
 
       drawGlossyTrunk(1, 1);
-      drawNamePyramid(time, elapsed, false, 1, 1);
+      drawHangingLightLetters(time, elapsed, false, 1);
       drawShockwaves();
     } else if (state === 'dissolving') {
       let alive = 0;
-      const fadeOut = Math.max(0, 1 - elapsed * 2.1);
-      const explodeScale = 1 + elapsed * 0.24;
+      const fadeOut = Math.max(0, 1 - elapsed * 3.2);
 
       drawStarGlow(time, fadeOut);
       if (fadeOut > 0.01) {
         drawGlossyTrunk(1, fadeOut);
-        drawNamePyramid(time, elapsed, false, fadeOut, explodeScale);
+        drawHangingLightLetters(time, elapsed, false, fadeOut * 0.55);
       }
 
       for (let i = 0; i < particles.length; i++) {
@@ -540,6 +731,15 @@
     rafId = requestAnimationFrame(loop);
   }
 
+  // Rebuild light-letter glyph cache once Google Fonts finish loading
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      if (state === 'forming' || state === 'idle') {
+        buildHangingLettersLayout();
+      }
+    });
+  }
+
   window.addEventListener('resize', resize);
   resize();
 
@@ -552,6 +752,7 @@
       onDissolvedCallback = null;
       shockwaves = [];
       buildTreeParticles(false);
+      buildHangingLettersLayout();
 
       shockwaves.push({
         x: width * 0.5,
@@ -578,24 +779,28 @@
       const cx = treeGeom ? treeGeom.centerX : width * 0.5;
       const cy = treeGeom ? treeGeom.topY + treeGeom.treeHeight * 0.5 : height * 0.5;
 
-      // Extra bright golden star & emerald name burst sparkles!
-      if (treeGeom) {
-        const starY = treeGeom.topY + 8;
-        for (let i = 0; i < 45; i++) {
-          const p = makeParticle(cx, starY, i % 2 === 0 ? '#ffe58f' : '#ffffff', 2.4 * treeGeom.sizeScale, 'star', true);
-          particles.push(p);
-        }
-        for (let i = 0; i < 65; i++) {
-          const u = Math.random();
-          const px = cx + (Math.random() - 0.5) * treeGeom.treeWidth * 0.65 * u;
-          const py = treeGeom.topY + treeGeom.treeHeight * (0.18 + u * 0.68);
-          particles.push(makeParticle(px, py, '#4eff8a', 2.4 * treeGeom.sizeScale, 'foliage', true));
+      // Release actual light dots from every hanging letter directly into the stardust burst!
+      if (hangingLayout && hangingLayout.letters.length) {
+        const cap = 420;
+        const letters = hangingLayout.letters;
+        const step = Math.max(1, Math.floor((letters.length * 6) / cap));
+        let counter = 0;
+        for (let i = 0; i < letters.length; i++) {
+          const item = letters[i];
+          const baseY = item.pivotY + item.hangOffsetY;
+          for (let j = 0; j < item.points.length; j += Math.max(1, Math.floor(item.points.length / 6))) {
+            if (counter++ % step !== 0) continue;
+            const pt = item.points[j];
+            particles.push(
+              makeParticle(item.pivotX + pt.dx, baseY + pt.dy, pt.color, Math.max(1.6, pt.r * 1.2), 'star', true)
+            );
+          }
         }
       }
 
       shockwaves.push(
         { x: cx, y: cy, radius: 14, speed: 9.8, alpha: 0.62, lineWidth: 2.5, color: '#ffe58f' },
-        { x: cx, y: cy, radius: 6, speed: 6.4, alpha: 0.5, lineWidth: 1.8, color: '#5eff96' }
+        { x: cx, y: cy, radius: 6, speed: 6.4, alpha: 0.5, lineWidth: 1.8, color: '#8cf7be' }
       );
 
       for (let i = 0; i < particles.length; i++) {
@@ -623,6 +828,7 @@
       }
       particles = [];
       shockwaves = [];
+      hangingLayout = null;
       ctx.clearRect(0, 0, width, height);
     }
   };
