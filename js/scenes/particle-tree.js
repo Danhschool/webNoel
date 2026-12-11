@@ -51,10 +51,10 @@
   function computeTreeGeometry() {
     const groundOffset = Math.max(68, Math.min(height * 0.11, 108));
     const usableH = height - groundOffset;
-    const treeHeight = Math.min(usableH * 0.72, 470);
-    const treeWidth = Math.min(width * 0.62, treeHeight * 0.72);
+    const treeHeight = Math.min(usableH * 0.88, 760);
+    const treeWidth = Math.min(width * 0.78, treeHeight * 0.76);
     const centerX = width * 0.5;
-    const baseY = height - groundOffset + 8;
+    const baseY = height - groundOffset + 12;
     const topY = baseY - treeHeight;
     return { centerX, topY, baseY, treeHeight, treeWidth };
   }
@@ -62,102 +62,105 @@
   function buildTreeParticles(instant = false) {
     treeGeom = computeTreeGeometry();
     const { centerX, topY, baseY, treeHeight, treeWidth } = treeGeom;
+    const sizeScale = Math.max(0.88, Math.min(1.42, treeHeight / 480));
     const list = [];
 
     // 1. Lush Pine Foliage Particles (tiered conical silhouette)
-    const foliageCount = width < 600 ? 950 : 1450;
+    const foliageCount = width < 600 ? 1350 : 2200;
     for (let i = 0; i < foliageCount; i++) {
       // Bias slightly toward wider lower layers for even visual density
-      const u = Math.pow(Math.random(), 0.72);
-      const y = topY + 20 + u * (treeHeight - 42);
+      const u = Math.pow(Math.random(), 0.7);
+      const y = topY + 24 * sizeScale + u * (treeHeight - 48 * sizeScale);
 
       // Subtle scalloped pine bough tiers
-      const tierWave = 1 + 0.13 * Math.sin(u * Math.PI * 9);
+      const tierWave = 1 + 0.14 * Math.sin(u * Math.PI * 10);
       const maxRadius = (treeWidth * 0.5) * u * tierWave;
 
       // 3D cylinder-like horizontal spread (cosine distribution)
       const angle = Math.random() * Math.PI * 2;
-      const radial = Math.pow(Math.random(), 0.55);
+      const radial = Math.pow(Math.random(), 0.54);
       const tx = centerX + Math.cos(angle) * maxRadius * radial;
-      const ty = y + Math.sin(angle) * maxRadius * 0.08;
+      const ty = y + Math.sin(angle) * maxRadius * 0.085;
 
-      const isSnowTip = Math.random() < 0.13 && radial > 0.72;
+      const isSnowTip = Math.random() < 0.14 && radial > 0.72;
       const color = isSnowTip
         ? '#e8f7ff'
         : FOLIAGE_COLORS[Math.floor(Math.random() * FOLIAGE_COLORS.length)];
+      const baseR = isSnowTip ? 1.6 + Math.random() * 1.6 : 1.25 + Math.random() * 2.15;
 
-      list.push(makeParticle(tx, ty, color, isSnowTip ? 1.5 + Math.random() * 1.4 : 1.1 + Math.random() * 1.9, 'foliage', instant));
+      list.push(makeParticle(tx, ty, color, baseR * sizeScale, 'foliage', instant));
     }
 
     // 2. Spiraling Golden Garland & Twinkling Ornaments
-    const garlandCount = width < 600 ? 150 : 230;
+    const garlandCount = width < 600 ? 210 : 340;
     for (let i = 0; i < garlandCount; i++) {
       const u = i / garlandCount;
-      const y = topY + 26 + u * (treeHeight - 54);
-      const turns = 5.4;
+      const y = topY + 30 * sizeScale + u * (treeHeight - 62 * sizeScale);
+      const turns = 6.2;
       const theta = u * Math.PI * 2 * turns;
       const radius = (treeWidth * 0.51) * u;
       const tx = centerX + Math.cos(theta) * radius;
-      const ty = y + Math.sin(theta) * 9;
+      const ty = y + Math.sin(theta) * 11 * sizeScale;
       const isFront = Math.sin(theta) > -0.35;
       if (!isFront && Math.random() < 0.55) continue;
 
       const isGold = i % 3 !== 0;
       const color = isGold ? '#ffe082' : ORNAMENT_COLORS[i % ORNAMENT_COLORS.length];
-      list.push(makeParticle(tx, ty, color, isGold ? 1.7 + Math.random() * 1.2 : 2.3 + Math.random() * 1.4, 'light', instant));
+      const baseR = isGold ? 1.85 + Math.random() * 1.3 : 2.5 + Math.random() * 1.5;
+      list.push(makeParticle(tx, ty, color, baseR * sizeScale, 'light', instant));
     }
 
     // 3. Random Glowing Ornaments across the tree
-    const ornamentCount = width < 600 ? 55 : 85;
+    const ornamentCount = width < 600 ? 75 : 130;
     for (let i = 0; i < ornamentCount; i++) {
-      const u = 0.12 + Math.random() * 0.82;
-      const y = topY + 20 + u * (treeHeight - 44);
-      const maxR = (treeWidth * 0.45) * u;
+      const u = 0.1 + Math.random() * 0.84;
+      const y = topY + 24 * sizeScale + u * (treeHeight - 50 * sizeScale);
+      const maxR = (treeWidth * 0.46) * u;
       const tx = centerX + (Math.random() * 2 - 1) * maxR;
       const color = ORNAMENT_COLORS[Math.floor(Math.random() * ORNAMENT_COLORS.length)];
-      list.push(makeParticle(tx, y, color, 2.4 + Math.random() * 1.8, 'ornament', instant));
+      list.push(makeParticle(tx, y, color, (2.6 + Math.random() * 2.0) * sizeScale, 'ornament', instant));
     }
 
     // 4. Tree Trunk Particles
-    const trunkW = Math.max(18, treeWidth * 0.095);
-    const trunkH = 26;
-    for (let i = 0; i < 48; i++) {
+    const trunkW = Math.max(24, treeWidth * 0.1);
+    const trunkH = Math.max(30, treeHeight * 0.06);
+    for (let i = 0; i < 72; i++) {
       const tx = centerX + (Math.random() - 0.5) * trunkW;
       const ty = baseY - trunkH + Math.random() * trunkH;
-      list.push(makeParticle(tx, ty, '#7c4d2b', 1.6 + Math.random() * 1.2, 'trunk', instant));
+      list.push(makeParticle(tx, ty, '#7c4d2b', (1.7 + Math.random() * 1.3) * sizeScale, 'trunk', instant));
     }
 
-    // 5. Little Gift Boxes at the Tree Base
-    const giftOffsets = [-0.26, -0.14, 0.14, 0.25];
+    // 5. Festive Gift Boxes at the Tree Base
+    const giftOffsets = [-0.32, -0.21, -0.11, 0.11, 0.21, 0.31];
     giftOffsets.forEach((off, idx) => {
       const pal = GIFT_PALETTES[idx % GIFT_PALETTES.length];
       const gx = centerX + treeWidth * off;
-      const gw = 18 + (idx % 2) * 6;
-      const gh = 15 + ((idx + 1) % 2) * 5;
+      const gw = (20 + (idx % 3) * 6) * sizeScale;
+      const gh = (16 + ((idx + 1) % 2) * 6) * sizeScale;
       const gy = baseY - gh * 0.5 - 2;
-      for (let j = 0; j < 26; j++) {
+      for (let j = 0; j < 34; j++) {
         const px = gx + (Math.random() - 0.5) * gw;
         const py = gy + (Math.random() - 0.5) * gh;
-        const isRibbon = Math.abs(px - gx) < 2.2 || Math.abs(py - gy) < 2.2;
-        list.push(makeParticle(px, py, isRibbon ? pal.ribbon : pal.box, 1.8, 'gift', instant));
+        const isRibbon = Math.abs(px - gx) < 2.6 * sizeScale || Math.abs(py - gy) < 2.6 * sizeScale;
+        list.push(makeParticle(px, py, isRibbon ? pal.ribbon : pal.box, 1.9 * sizeScale, 'gift', instant));
       }
     });
 
     // 6. Apex 5-Point Star Particles
-    const starY = topY + 6;
-    const starOuter = Math.max(15, treeHeight * 0.045);
+    const starY = topY + 8;
+    const starOuter = Math.max(22, treeHeight * 0.052);
     const starInner = starOuter * 0.44;
-    for (let i = 0; i < 65; i++) {
+    for (let i = 0; i < 95; i++) {
       const spoke = Math.floor(Math.random() * 10);
       const a0 = -Math.PI / 2 + (spoke * Math.PI) / 5;
       const a1 = a0 + Math.PI / 5;
       const r0 = spoke % 2 === 0 ? starOuter : starInner;
       const r1 = spoke % 2 === 0 ? starInner : starOuter;
       const t = Math.random();
-      const fill = Math.pow(Math.random(), 0.45);
+      const fill = Math.pow(Math.random(), 0.42);
       const px = (Math.cos(a0) * r0 * (1 - t) + Math.cos(a1) * r1 * t) * fill;
       const py = (Math.sin(a0) * r0 * (1 - t) + Math.sin(a1) * r1 * t) * fill;
-      list.push(makeParticle(centerX + px, starY + py, '#fff3b0', 1.8 + Math.random() * 1.4, 'star', instant));
+      list.push(makeParticle(centerX + px, starY + py, '#fff3b0', (1.9 + Math.random() * 1.5) * sizeScale, 'star', instant));
     }
 
     particles = list;
@@ -197,9 +200,9 @@
   function drawStarGlow(time, intensity) {
     if (!treeGeom || intensity <= 0.01) return;
     const { centerX, topY } = treeGeom;
-    const starY = topY + 6;
+    const starY = topY + 8;
     const pulse = 0.88 + 0.12 * Math.sin(time * 3.8);
-    const radius = Math.max(32, treeGeom.treeHeight * 0.11) * pulse;
+    const radius = Math.max(44, treeGeom.treeHeight * 0.13) * pulse;
 
     const grad = ctx.createRadialGradient(centerX, starY, 2, centerX, starY, radius);
     grad.addColorStop(0, `rgba(255, 250, 210, ${0.95 * intensity})`);
@@ -424,3 +427,4 @@
     }
   };
 })();
+

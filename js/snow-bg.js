@@ -436,10 +436,10 @@
   function getTreeCenterMetrics() {
     const groundOffset = Math.max(68, Math.min(height * 0.11, 108));
     const usableH = height - groundOffset;
-    const treeHeight = Math.min(usableH * 0.72, 470);
-    const treeWidth = Math.min(width * 0.62, treeHeight * 0.72);
+    const treeHeight = Math.min(usableH * 0.88, 760);
+    const treeWidth = Math.min(width * 0.78, treeHeight * 0.76);
     const centerX = width * 0.5;
-    const baseY = height - groundOffset + 8;
+    const baseY = height - groundOffset + 12;
     const topY = baseY - treeHeight;
     return { centerX, topY, baseY, treeHeight, treeWidth };
   }
@@ -463,7 +463,7 @@
     initSnow();
     initFallingNoel(fallingNoelCount);
     if (butterflies.length === 0) {
-      initButterflies(8);
+      initButterflies(14);
     }
   }
 
@@ -527,17 +527,16 @@
   }
 
   // =========================================================================
-  // 3. LIFELIKE 3D LUMINOUS BUTTERFLIES ORBITING THE CHRISTMAS TREE
+  // 3. LIFELIKE 3D LUMINOUS BUTTERFLIES FLYING ACROSS THE ENTIRE FRAME
   // =========================================================================
   function createButterfly(index, total) {
     const palette = butterflyPalettes[index % butterflyPalettes.length];
-    const angle = (index / Math.max(1, total)) * Math.PI * 2 + Math.random() * 0.6;
-    const tierNorm = 0.12 + (index / Math.max(1, total)) * 0.72; // height along tree
+    const angle = (index / Math.max(1, total)) * Math.PI * 2 + Math.random() * 0.8;
     const dir = index % 2 === 0 ? 1 : -1;
 
-    const metrics = getTreeCenterMetrics();
-    const startX = metrics.centerX + Math.cos(angle) * (metrics.treeWidth * 0.65);
-    const startY = metrics.topY + metrics.treeHeight * tierNorm;
+    // Distribute starting positions across the entire viewport
+    const startX = width * (0.08 + Math.random() * 0.84);
+    const startY = height * (0.1 + Math.random() * 0.72);
 
     return {
       palette,
@@ -549,19 +548,26 @@
       vx: 0,
       vy: 0,
       heading: dir > 0 ? 0 : Math.PI,
-      orbitAngle: angle,
-      orbitSpeed: dir * (0.26 + Math.random() * 0.22),
-      orbitRadiusScale: 0.58 + Math.random() * 0.36,
-      tierNorm,
-      verticalWaveAmp: 16 + Math.random() * 26,
-      verticalWaveFreq: 0.75 + Math.random() * 0.7,
+      // Full-frame organic Lissajous / sweeping flight parameters
+      flightPhaseX: angle,
+      flightPhaseY: Math.random() * Math.PI * 2,
+      flightPhaseZ: Math.random() * Math.PI * 2,
+      freqX: dir * (0.14 + Math.random() * 0.14),
+      freqY: (Math.random() < 0.5 ? 1 : -1) * (0.18 + Math.random() * 0.17),
+      freqZ: 0.24 + Math.random() * 0.22,
+      spanX: 0.34 + Math.random() * 0.13, // spans up to ~94% of viewport width!
+      spanY: 0.28 + Math.random() * 0.12, // spans from near top down to snow hills!
+      centerBiasX: (Math.random() - 0.5) * 0.18,
+      centerBiasY: -0.04 + (Math.random() - 0.5) * 0.14,
+      wanderFreq: 0.45 + Math.random() * 0.45,
+      wanderAmp: 22 + Math.random() * 32,
       phase: Math.random() * Math.PI * 2,
-      size: 19 + Math.random() * 9,
+      size: 18 + Math.random() * 11,
 
       // Realistic asymmetric wingbeat & natural glide state
       flapCycle: Math.random(),
-      flapFreq: 2.6 + Math.random() * 1.15, // realistic ~2.6 - 3.7 beats/sec
-      glideTimer: 2 + Math.random() * 3.5,
+      flapFreq: 2.5 + Math.random() * 1.25,
+      glideTimer: 1.8 + Math.random() * 3.5,
       isGliding: false,
       glideRemaining: 0,
       wingAngle: 0.4,
@@ -571,61 +577,53 @@
   }
 
   function initButterflies(count) {
-    butterflies = Array.from({ length: count }, (_, i) => createButterfly(i, count));
+    const responsiveCount = width < 600 ? Math.max(8, Math.round(count * 0.7)) : count;
+    butterflies = Array.from({ length: responsiveCount }, (_, i) => createButterfly(i, responsiveCount));
   }
 
-  // Compute target 3D position depending on active stage
+  // Compute organic full-frame 3D flight target across the entire screen
   function getButterflyTarget(b, time) {
-    const m = getTreeCenterMetrics();
+    const groundOffset = Math.max(68, Math.min(height * 0.11, 108));
+    const usableH = height - groundOffset;
+    const midY = usableH * 0.5;
 
-    if (stageMode === 'scene') {
-      // Spiral 3D orbit tightly & gracefully around the conical Christmas tree!
-      const tier = Math.max(0.08, Math.min(0.88, b.tierNorm + Math.sin(time * 0.35 + b.phase) * 0.1));
-      const treeRadiusAtTier = (m.treeWidth * 0.5) * (0.32 + tier * 0.85);
-      const rx = treeRadiusAtTier + 28 + b.orbitRadiusScale * 68;
-      const depthTiltY = 18 + tier * 14;
+    // Sweeping wide figure-8 / Lissajous curves spanning edge-to-edge across the screen
+    const cx = width * (0.5 + b.centerBiasX);
+    const cy = midY + usableH * b.centerBiasY;
+    const rx = width * b.spanX;
+    const ry = usableH * b.spanY;
 
-      const x = m.centerX + Math.cos(b.orbitAngle) * rx;
-      const z = Math.sin(b.orbitAngle);
-      const y =
-        m.topY +
-        tier * m.treeHeight +
-        z * depthTiltY +
-        Math.sin(time * b.verticalWaveFreq + b.phase) * b.verticalWaveAmp;
+    const rawX =
+      cx +
+      Math.sin(b.flightPhaseX) * rx +
+      Math.cos(time * b.wanderFreq + b.phase) * b.wanderAmp;
+    const rawY =
+      cy +
+      Math.sin(b.flightPhaseY) * ry +
+      Math.sin(time * (b.wanderFreq * 1.3) + b.phase * 1.4) * (b.wanderAmp * 0.75);
 
-      return { x, y, z };
-    }
+    const padX = Math.max(32, b.size * 1.8);
+    const x = Math.max(padX, Math.min(width - padX, rawX));
+    const y = Math.max(36, Math.min(usableH - 22, rawY));
+    const z = Math.sin(b.flightPhaseZ);
 
-    if (stageMode === 'gallery') {
-      // Frame the Heart Photo Collage gracefully
-      const heartRadiusX = Math.min(width * 0.42, 340);
-      const heartRadiusY = Math.min(height * 0.34, 250);
-      const x = width * 0.5 + Math.cos(b.orbitAngle) * (heartRadiusX * (0.88 + b.orbitRadiusScale * 0.25));
-      const z = Math.sin(b.orbitAngle);
-      const y = height * 0.46 + Math.sin(b.orbitAngle * 1.2 + b.phase) * heartRadiusY * 0.78;
-      return { x, y, z };
-    }
-
-    // Letter or fallback: gentle wide outer float
-    const outerRx = Math.min(width * 0.44, 380);
-    const x = width * 0.5 + Math.cos(b.orbitAngle) * outerRx;
-    const z = Math.sin(b.orbitAngle);
-    const y = height * (0.2 + b.tierNorm * 0.56) + Math.sin(time * 0.9 + b.phase) * 24;
     return { x, y, z };
   }
 
   function updateButterfly(b, dt, time, alpha) {
-    // Advance 3D orbit
-    b.orbitAngle += b.orbitSpeed * dt;
+    // Advance full-screen sweeping phases
+    b.flightPhaseX += b.freqX * dt;
+    b.flightPhaseY += b.freqY * dt;
+    b.flightPhaseZ += b.freqZ * dt;
     const target = getButterflyTarget(b, time);
 
-    // Smooth steering physics (organic inertia, never snappy)
-    const steer = Math.min(1, dt * 2.6);
-    const desiredVx = (target.x - b.x) * 1.65;
-    const desiredVy = (target.y - b.y) * 1.65;
+    // Smooth steering physics (organic inertia, gentle wide arcs)
+    const steer = Math.min(1, dt * 2.1);
+    const desiredVx = (target.x - b.x) * 1.35;
+    const desiredVy = (target.y - b.y) * 1.35;
     b.vx += (desiredVx - b.vx) * steer;
     b.vy += (desiredVy - b.vy) * steer;
-    b.z += (target.z - b.z) * Math.min(1, dt * 3.0);
+    b.z += (target.z - b.z) * Math.min(1, dt * 2.4);
 
     // Realistic asymmetric wingbeat + periodic natural gliding pauses
     if (b.isGliding) {

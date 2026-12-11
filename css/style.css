@@ -370,9 +370,9 @@ body {
    ========================================================================== */
 
 .tree-hitbox {
-  width: min(360px, 76vw);
-  height: min(64vh, 520px);
-  margin-top: 2vh;
+  width: min(560px, 86vw);
+  height: min(82vh, 760px);
+  margin-top: 0;
   background: transparent;
   border: none;
   border-radius: 50% 50% 35% 35%;

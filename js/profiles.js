@@ -14,7 +14,7 @@ window.NOEL_PROFILES = {
     treeHint: 'Chạm vào cây thông nhé 🎄',
     butterflies: {
       enabled: true,
-      count: 8,
+      count: 14,
       palettes: [
         { primary: '#e0aaff', secondary: '#72efdd', accent: '#ffffff' },
         { primary: '#7ce7ff', secondary: '#a78bfa', accent: '#e0faff' },
