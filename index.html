@@ -105,6 +105,11 @@
             <span id="photo-upload-text" class="photo-upload-text">Chọn ảnh từ máy để đưa vào album</span>
           </label>
           <div id="photo-preview-strip" class="photo-preview-strip hidden" aria-live="polite"></div>
+          <label class="hang-toggle-row" for="toggle-hang-photos">
+            <input id="toggle-hang-photos" type="checkbox" checked>
+            <span class="hang-toggle-switch" aria-hidden="true"></span>
+            <span class="hang-toggle-text">Treo ảnh lên cành cây thông ✨</span>
+          </label>
         </div>
 
         <p id="name-error" class="pin-error" aria-live="assertive"></p>
@@ -115,9 +120,10 @@
       </form>
     </section>
 
-    <!-- STAGE 2: Interactive Hitbox for Tree / Scene -->
+    <!-- STAGE 2: Interactive Hitbox for Tree + Hanging Photo Ornaments -->
     <section id="stage-scene" class="stage-layer" aria-label="Cảnh cây thông Noel">
       <button id="tree-hitbox" class="tree-hitbox" type="button" aria-label="Chạm vào cây thông Noel để mở lời chúc"></button>
+      <div id="tree-photos" class="tree-photos" aria-label="Ảnh treo trên cây thông"></div>
     </section>
 
     <!-- STAGE 3: Typewriter Letter Modal -->

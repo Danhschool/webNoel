@@ -27,6 +27,7 @@
   const photoUploadText = document.getElementById('photo-upload-text');
   const photoPreviewStrip = document.getElementById('photo-preview-strip');
   const btnClearPhotos = document.getElementById('btn-clear-photos');
+  const toggleHangPhotos = document.getElementById('toggle-hang-photos');
 
   const treeHitbox = document.getElementById('tree-hitbox');
   const sceneHint = document.getElementById('scene-hint');
@@ -295,8 +296,17 @@
     }, 440);
   }
 
+  function getActivePhotoList() {
+    if (uploadedPhotoUrls.length > 0) return uploadedPhotoUrls.slice();
+    return (activeProfile && activeProfile.gallery && activeProfile.gallery.photos) || [];
+  }
+
+  function shouldHangPhotosOnTree() {
+    return !toggleHangPhotos || toggleHangPhotos.checked;
+  }
+
   // =========================================================================
-  // STAGE 2: LUMINOUS SWINGING NAME-PYRAMID CHRISTMAS TREE + 3D BUTTERFLIES
+  // STAGE 2: LUMINOUS SWINGING NAME-PYRAMID CHRISTMAS TREE + HANGING PHOTOS
   // =========================================================================
   function startSceneStage() {
     clearAllTimers();
@@ -318,17 +328,33 @@
     const sceneModule = window.NOEL_SCENES && window.NOEL_SCENES[sceneKey];
     activeScene = sceneModule || null;
 
+    const hangPhotosNow = () => {
+      if (!shouldHangPhotosOnTree()) return;
+      const photos = getActivePhotoList();
+      const geom = activeScene && typeof activeScene.getGeometry === 'function'
+        ? activeScene.getGeometry()
+        : null;
+      if (photos.length > 0 && geom) {
+        window.noelGallery.renderTreePhotos(photos, geom);
+      }
+    };
+
+    const hintMsg = shouldHangPhotosOnTree()
+      ? 'Chạm ảnh treo để xem phóng to · Chạm cây thông để mở thiệp 🎄'
+      : activeProfile.treeHint || 'Chạm vào cây thông nhé 🎄';
+
     if (activeScene) {
       activeScene.start({
         name: enteredName,
         onFormed: () => {
           treeReady = true;
-          setHint(activeProfile.treeHint || 'Chạm vào cây thông nhé 🎄');
+          hangPhotosNow();
+          setHint(hintMsg);
         }
       });
     } else {
       treeReady = true;
-      setHint(activeProfile.treeHint || 'Chạm vào cây thông nhé 🎄');
+      setHint(hintMsg);
     }
 
     schedule(() => {
@@ -342,6 +368,7 @@
     setHint('');
     window.noelAudio.playTreeBurst();
     window.noelBackground.setButterfliesAlpha(0.32);
+    window.noelGallery.burstTreePhotos();
 
     if (activeScene && typeof activeScene.dissolve === 'function') {
       activeScene.dissolve();
@@ -515,6 +542,12 @@
   btnReplay.addEventListener('click', () => {
     window.noelAudio.playTap();
     startSceneStage();
+  });
+
+  window.addEventListener('resize', () => {
+    if (currentStage === 'scene' && activeScene && typeof activeScene.getGeometry === 'function') {
+      window.noelGallery.positionTreePhotos(activeScene.getGeometry());
+    }
   });
 
   // Optional URL prefill: ?name=Khang&wish=2

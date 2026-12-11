@@ -760,6 +760,10 @@
   resize();
 
   window.NOEL_SCENES.particleTree = {
+    getGeometry() {
+      return computeTreeGeometry();
+    },
+
     start({ name, onFormed } = {}) {
       this.stop();
       currentName = (name || 'NOEL').trim() || 'NOEL';

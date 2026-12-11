@@ -22,6 +22,7 @@
 
   const heartWrapper = document.getElementById('heart-wrapper');
   const heartGrid = document.getElementById('heart-grid');
+  const treePhotosContainer = document.getElementById('tree-photos');
   const carouselWrapper = document.getElementById('carousel-wrapper');
   const carouselRing = document.getElementById('carousel-ring');
   const polaroidWrapper = document.getElementById('polaroid-wrapper');
@@ -54,6 +55,8 @@
   let centerImgEl = null;
   let autoplayInterval = null;
   let isAutoplaying = false;
+  let treePhotoNodes = [];
+  let treeRevealTimers = [];
 
   // Assign photo indices to surrounding heart tiles so orthogonally adjacent
   // tiles never show the exact same photo and counts stay balanced.
@@ -302,6 +305,18 @@
     }
   }
 
+  function buildLightboxDots() {
+    lbDots.innerHTML = '';
+    currentPhotos.forEach((_, idx) => {
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'lb-dot';
+      dot.setAttribute('aria-label', `Chuyển tới ảnh ${idx + 1}`);
+      dot.addEventListener('click', () => showSlide(idx));
+      lbDots.appendChild(dot);
+    });
+  }
+
   function renderHeart(galleryConfig) {
     const photos = (galleryConfig && galleryConfig.photos) || [];
     if (photos.length === 0) return;
@@ -314,17 +329,127 @@
     buildCarousel3DView();
     buildPolaroidView();
     setAlbumMode('heart');
+    buildLightboxDots();
+  }
 
-    // Build Lightbox dots
-    lbDots.innerHTML = '';
-    currentPhotos.forEach((_, idx) => {
-      const dot = document.createElement('button');
-      dot.type = 'button';
-      dot.className = 'lb-dot';
-      dot.setAttribute('aria-label', `Chuyển tới ảnh ${idx + 1}`);
-      dot.addEventListener('click', () => showSlide(idx));
-      lbDots.appendChild(dot);
+  // =========================================================================
+  // HANGING PHOTO CHARMS ON THE CHRISTMAS TREE BOUGHS
+  // =========================================================================
+  function clearTreePhotos() {
+    treeRevealTimers.forEach((id) => clearTimeout(id));
+    treeRevealTimers = [];
+    treePhotoNodes = [];
+    if (treePhotosContainer) treePhotosContainer.innerHTML = '';
+  }
+
+  function positionTreePhotos(treeGeom) {
+    if (!treeGeom || treePhotoNodes.length === 0) return;
+    const { centerX, topY, baseY, treeWidth, sizeScale, trunkH } = treeGeom;
+    const foliageTop = topY + 38 * sizeScale;
+    const foliageBottom = baseY - trunkH * 0.72;
+    const foliageSpan = Math.max(120, foliageBottom - foliageTop);
+    const count = treePhotoNodes.length;
+    const padX = Math.max(34, Math.min(54, window.innerWidth * 0.08));
+
+    treePhotoNodes.forEach(({ el, slotIndex, side, depthBias }) => {
+      // Distribute vertically along the conical boughs without crowding the top star or center letters
+      const u =
+        count === 1
+          ? 0.56
+          : 0.25 + (slotIndex / Math.max(1, count - 1)) * 0.57;
+      const halfCone = (treeWidth * 0.5) * u;
+      const rawX = centerX + side * Math.max(44 * sizeScale, halfCone * (0.86 + depthBias * 0.16));
+      const x = Math.max(padX, Math.min(window.innerWidth - padX, rawX));
+      const y = foliageTop + u * foliageSpan - 12;
+
+      el.style.left = `${x.toFixed(1)}px`;
+      el.style.top = `${y.toFixed(1)}px`;
+      el.style.setProperty('--burst-x', `${side * (55 + slotIndex * 8)}px`);
     });
+  }
+
+  function renderTreePhotos(photos, treeGeom) {
+    clearTreePhotos();
+    if (!treePhotosContainer || !Array.isArray(photos) || photos.length === 0 || !treeGeom) {
+      return;
+    }
+
+    // Keep Lightbox synced so clicking any hanging photo on the tree lets you browse ALL photos!
+    currentPhotos = photos.slice();
+    buildLightboxDots();
+
+    // Hang up to 10 charms symmetrically on the left & right flanks of the tree
+    const maxCharms = window.innerWidth < 600 ? 6 : 10;
+    const displayCount = Math.min(photos.length, maxCharms);
+    const frag = document.createDocumentFragment();
+
+    for (let i = 0; i < displayCount; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tree-photo-charm';
+      btn.setAttribute('aria-label', `Xem ảnh treo số ${i + 1}`);
+
+      const amp = 4.5 + (i % 4) * 1.4;
+      btn.style.setProperty('--swing-a', `${(-amp).toFixed(1)}deg`);
+      btn.style.setProperty('--swing-b', `${amp.toFixed(1)}deg`);
+      btn.style.setProperty('--swing-dur', `${(3.6 + (i % 5) * 0.45).toFixed(2)}s`);
+      btn.style.setProperty('--swing-delay', `${(-i * 0.55).toFixed(2)}s`);
+      btn.style.setProperty('--string-h', `${12 + (i % 3) * 5}px`);
+
+      const pin = document.createElement('span');
+      pin.className = 'charm-pin';
+      const str = document.createElement('span');
+      str.className = 'charm-string';
+      const frame = document.createElement('span');
+      frame.className = 'charm-frame';
+
+      const img = document.createElement('img');
+      img.src = photos[i];
+      img.alt = `Ảnh treo trên cây thông ${i + 1}`;
+      img.decoding = 'async';
+
+      frame.appendChild(img);
+      btn.appendChild(pin);
+      btn.appendChild(str);
+      btn.appendChild(frame);
+
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openLightbox(i, false);
+      });
+
+      frag.appendChild(btn);
+      treePhotoNodes.push({
+        el: btn,
+        slotIndex: i,
+        side,
+        depthBias: (i % 3) * 0.5
+      });
+    }
+
+    treePhotosContainer.appendChild(frag);
+    positionTreePhotos(treeGeom);
+
+    // Pop charms onto the branches smoothly with a gentle stagger
+    treePhotoNodes.forEach(({ el }, idx) => {
+      const tid = setTimeout(() => {
+        el.classList.add('visible');
+      }, 150 + idx * 110);
+      treeRevealTimers.push(tid);
+    });
+  }
+
+  function burstTreePhotos() {
+    treeRevealTimers.forEach((id) => clearTimeout(id));
+    treeRevealTimers = [];
+    treePhotoNodes.forEach(({ el }) => {
+      el.classList.add('bursting');
+    });
+    const tid = setTimeout(() => {
+      clearTreePhotos();
+    }, 680);
+    treeRevealTimers.push(tid);
   }
 
   // =========================================================================
@@ -468,9 +593,14 @@
 
   window.noelGallery = {
     renderHeart,
+    renderTreePhotos,
+    positionTreePhotos,
+    burstTreePhotos,
+    clearTreePhotos,
     openLightbox,
     closeLightbox,
     clear() {
+      clearTreePhotos();
       stopHeartAmbientEffects();
       stopAutoplay();
       closeLightbox();
