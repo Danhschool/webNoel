@@ -1,7 +1,7 @@
 /* ==========================================================================
-   SCENE MODULE: PARTICLE CHRISTMAS TREE + NAME PYRAMID + PINK BOW
+   SCENE MODULE: PARTICLE CHRISTMAS TREE + NAME PYRAMID + GOLDEN STAR
    Kết hợp cây thông hạt ánh sáng rực rỡ với:
-   - Chiếc nơ hồng phát sáng trên đỉnh cây thông
+   - Ngôi sao vàng 5 cánh phát sáng trên đỉnh cây thông
    - Tháp chữ tên người nhập (VD: K / KH / KHA / KHAN / KHANG) màu xanh nổi bật
    - Thân gỗ bo tròn bóng mượt + hộp quà dưới gốc
    Chạm vào cây thông để tất cả bung tan thành bụi sao!
@@ -173,15 +173,21 @@
       }
     });
 
-    // 5. Shimmering Pink & Golden Sparkles around the Apex Bow
-    const bowY = topY + 20 * sizeScale;
-    for (let i = 0; i < 46; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const rad = (10 + Math.random() * 34) * sizeScale;
-      const tx = centerX + Math.cos(a) * rad * 1.25;
-      const ty = bowY + Math.sin(a) * rad * 0.78;
-      const col = i % 3 === 0 ? '#fff3b0' : '#ff9ecd';
-      list.push(makeParticle(tx, ty, col, (1.5 + Math.random() * 1.4) * sizeScale, 'star', instant));
+    // 5. Apex 5-Point Golden Star Particles
+    const starY = topY + 8;
+    const starOuter = Math.max(22, treeHeight * 0.052);
+    const starInner = starOuter * 0.44;
+    for (let i = 0; i < 95; i++) {
+      const spoke = Math.floor(Math.random() * 10);
+      const a0 = -Math.PI / 2 + (spoke * Math.PI) / 5;
+      const a1 = a0 + Math.PI / 5;
+      const r0 = spoke % 2 === 0 ? starOuter : starInner;
+      const r1 = spoke % 2 === 0 ? starInner : starOuter;
+      const t = Math.random();
+      const fill = Math.pow(Math.random(), 0.42);
+      const px = (Math.cos(a0) * r0 * (1 - t) + Math.cos(a1) * r1 * t) * fill;
+      const py = (Math.sin(a0) * r0 * (1 - t) + Math.sin(a1) * r1 * t) * fill;
+      list.push(makeParticle(centerX + px, starY + py, '#fff3b0', (1.9 + Math.random() * 1.5) * sizeScale, 'star', instant));
     }
 
     particles = list;
@@ -224,148 +230,26 @@
   }
 
   // =========================================================================
-  // DECORATIVE OVERLAYS: PINK SATIN BOW, NAME PYRAMID, GLOSSY WOODEN TRUNK
+  // DECORATIVE OVERLAYS: GOLDEN STAR AURA, NAME PYRAMID, GLOSSY WOODEN TRUNK
   // =========================================================================
 
-  function drawTopAura(time, intensity) {
+  function drawStarGlow(time, intensity) {
     if (!treeGeom || intensity <= 0.01) return;
-    const { centerX, topY, sizeScale } = treeGeom;
-    const bowY = topY + 22 * sizeScale;
-    const pulse = 0.9 + 0.1 * Math.sin(time * 3.4);
-    const radius = Math.max(54, treeGeom.treeHeight * 0.14) * pulse;
+    const { centerX, topY } = treeGeom;
+    const starY = topY + 8;
+    const pulse = 0.88 + 0.12 * Math.sin(time * 3.8);
+    const radius = Math.max(46, treeGeom.treeHeight * 0.13) * pulse;
 
-    const grad = ctx.createRadialGradient(centerX, bowY, 4, centerX, bowY, radius);
-    grad.addColorStop(0, `rgba(255, 195, 228, ${0.72 * intensity})`);
-    grad.addColorStop(0.42, `rgba(255, 118, 178, ${0.32 * intensity})`);
-    grad.addColorStop(1, 'rgba(255, 118, 178, 0)');
+    const grad = ctx.createRadialGradient(centerX, starY, 3, centerX, starY, radius);
+    grad.addColorStop(0, `rgba(255, 250, 210, ${0.95 * intensity})`);
+    grad.addColorStop(0.38, `rgba(255, 224, 130, ${0.44 * intensity})`);
+    grad.addColorStop(1, 'rgba(255, 210, 100, 0)');
 
     ctx.save();
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.arc(centerX, bowY, radius, 0, Math.PI * 2);
+    ctx.arc(centerX, starY, radius, 0, Math.PI * 2);
     ctx.fill();
-    ctx.restore();
-  }
-
-  // Cute glowing pink ribbon bow tilted playfully atop the tree (like reference)
-  function drawPinkBow(time, progress, fadeAlpha) {
-    if (!treeGeom || progress <= 0.01 || fadeAlpha <= 0.01) return;
-    const { centerX, topY, sizeScale } = treeGeom;
-    const bowX = centerX - 6 * sizeScale;
-    const bowY = topY + 20 * sizeScale;
-    const s = Math.max(0.01, easeOutBack(Math.min(1, progress))) * (34 * sizeScale);
-    const sway = -0.22 + Math.sin(time * 2.1) * 0.045;
-
-    ctx.save();
-    ctx.translate(bowX, bowY);
-    ctx.rotate(sway);
-    ctx.globalAlpha = fadeAlpha;
-    ctx.shadowColor = 'rgba(255, 105, 180, 0.78)';
-    ctx.shadowBlur = 18 * sizeScale;
-
-    // 1. Two flowing notched ribbon tails
-    const tailGrad = ctx.createLinearGradient(0, 0, 0, s * 1.25);
-    tailGrad.addColorStop(0, '#ff6ea9');
-    tailGrad.addColorStop(1, '#d63374');
-    ctx.fillStyle = tailGrad;
-    ctx.strokeStyle = '#9e1c52';
-    ctx.lineWidth = Math.max(1.6, 2 * sizeScale);
-    ctx.lineJoin = 'round';
-
-    // Left tail
-    ctx.beginPath();
-    ctx.moveTo(-s * 0.12, s * 0.08);
-    ctx.quadraticCurveTo(-s * 0.42, s * 0.56, -s * 0.56, s * 1.15);
-    ctx.lineTo(-s * 0.34, s * 0.96);
-    ctx.lineTo(-s * 0.18, s * 1.2);
-    ctx.quadraticCurveTo(-s * 0.06, s * 0.62, s * 0.04, s * 0.15);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Right tail
-    ctx.beginPath();
-    ctx.moveTo(s * 0.12, s * 0.08);
-    ctx.quadraticCurveTo(s * 0.34, s * 0.55, s * 0.46, s * 1.06);
-    ctx.lineTo(s * 0.28, s * 0.88);
-    ctx.lineTo(s * 0.14, s * 1.12);
-    ctx.quadraticCurveTo(s * 0.04, s * 0.58, -s * 0.04, s * 0.15);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // 2. Plump left & right satin bow loops
-    const drawLoop = (dir) => {
-      ctx.save();
-      ctx.scale(dir, 1);
-
-      const loopGrad = ctx.createRadialGradient(s * 0.45, -s * 0.18, s * 0.08, s * 0.45, 0, s * 1.08);
-      loopGrad.addColorStop(0, '#ffc4e1');
-      loopGrad.addColorStop(0.45, '#ff77b1');
-      loopGrad.addColorStop(1, '#dc347a');
-
-      ctx.fillStyle = loopGrad;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(s * 0.38, -s * 0.72, s * 1.15, -s * 0.64, s * 1.08, 0.02 * s);
-      ctx.bezierCurveTo(s * 1.02, s * 0.58, s * 0.36, s * 0.46, 0, s * 0.12);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-
-      // Inner pleated satin fold
-      ctx.strokeStyle = 'rgba(165, 22, 82, 0.48)';
-      ctx.lineWidth = Math.max(1.3, 1.8 * sizeScale);
-      ctx.beginPath();
-      ctx.moveTo(s * 0.14, s * 0.03);
-      ctx.quadraticCurveTo(s * 0.52, -s * 0.12, s * 0.78, -s * 0.02);
-      ctx.stroke();
-
-      // Glossy satin highlight
-      ctx.fillStyle = 'rgba(255, 240, 248, 0.52)';
-      ctx.beginPath();
-      ctx.ellipse(s * 0.54, -s * 0.24, s * 0.26, s * 0.1, -0.25, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.restore();
-    };
-
-    drawLoop(-1);
-    drawLoop(1);
-
-    // 3. Cute rounded center knot
-    const knotGrad = ctx.createRadialGradient(-s * 0.06, -s * 0.08, 1, 0, 0, s * 0.34);
-    knotGrad.addColorStop(0, '#ffd6ea');
-    knotGrad.addColorStop(0.55, '#ff79b2');
-    knotGrad.addColorStop(1, '#cf296e');
-    ctx.fillStyle = knotGrad;
-    ctx.strokeStyle = '#9e1c52';
-    ctx.lineWidth = Math.max(1.5, 1.9 * sizeScale);
-    ctx.beginPath();
-    ctx.ellipse(0, s * 0.04, s * 0.25, s * 0.23, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // 4. Tiny sparkling twinkle glint on the bow
-    const glint = 0.55 + 0.45 * Math.sin(time * 5.2);
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#ffffff';
-    ctx.globalAlpha = fadeAlpha * glint;
-    const gx = s * 0.62;
-    const gy = -s * 0.28;
-    const gr = 5.5 * sizeScale;
-    ctx.beginPath();
-    ctx.moveTo(gx, gy - gr);
-    ctx.lineTo(gx + gr * 0.25, gy - gr * 0.25);
-    ctx.lineTo(gx + gr, gy);
-    ctx.lineTo(gx + gr * 0.25, gy + gr * 0.25);
-    ctx.lineTo(gx, gy + gr);
-    ctx.lineTo(gx - gr * 0.25, gy + gr * 0.25);
-    ctx.lineTo(gx - gr, gy);
-    ctx.lineTo(gx - gr * 0.25, gy - gr * 0.25);
-    ctx.closePath();
-    ctx.fill();
-
     ctx.restore();
   }
 
@@ -563,13 +447,12 @@
         ctx.fill();
       }
 
-      const bowProg = Math.max(0, Math.min(1, (elapsed - 0.72) / 0.55));
+      const starProg = Math.max(0, Math.min(1, (elapsed - 0.9) / 0.8));
       const trunkProg = Math.max(0, Math.min(1, (elapsed - 1.1) / 0.55));
 
-      drawTopAura(time, bowProg);
+      drawStarGlow(time, starProg);
       drawGlossyTrunk(trunkProg, 1);
       drawNamePyramid(time, elapsed, true, 1, 1);
-      drawPinkBow(time, bowProg, Math.min(1, bowProg * 1.5));
       drawShockwaves();
 
       if (allArrived && elapsed >= duration) {
@@ -582,7 +465,7 @@
         }
       }
     } else if (state === 'idle') {
-      drawTopAura(time, 1);
+      drawStarGlow(time, 1);
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
@@ -608,18 +491,16 @@
 
       drawGlossyTrunk(1, 1);
       drawNamePyramid(time, elapsed, false, 1, 1);
-      drawPinkBow(time, 1, 1);
       drawShockwaves();
     } else if (state === 'dissolving') {
       let alive = 0;
       const fadeOut = Math.max(0, 1 - elapsed * 2.1);
       const explodeScale = 1 + elapsed * 0.24;
 
-      drawTopAura(time, fadeOut);
+      drawStarGlow(time, fadeOut);
       if (fadeOut > 0.01) {
         drawGlossyTrunk(1, fadeOut);
         drawNamePyramid(time, elapsed, false, fadeOut, explodeScale);
-        drawPinkBow(time, 1, fadeOut);
       }
 
       for (let i = 0; i < particles.length; i++) {
@@ -679,7 +560,7 @@
         speed: 8.5,
         alpha: 0.45,
         lineWidth: 2,
-        color: '#ff9ecd'
+        color: '#8cf7be'
       });
 
       state = 'forming';
@@ -697,11 +578,11 @@
       const cx = treeGeom ? treeGeom.centerX : width * 0.5;
       const cy = treeGeom ? treeGeom.topY + treeGeom.treeHeight * 0.5 : height * 0.5;
 
-      // Extra bright emerald & pink bow burst sparkles!
+      // Extra bright golden star & emerald name burst sparkles!
       if (treeGeom) {
-        const bowY = treeGeom.topY + 20 * treeGeom.sizeScale;
+        const starY = treeGeom.topY + 8;
         for (let i = 0; i < 45; i++) {
-          const p = makeParticle(cx, bowY, i % 2 === 0 ? '#ff79b2' : '#ffd1e6', 2.4 * treeGeom.sizeScale, 'star', true);
+          const p = makeParticle(cx, starY, i % 2 === 0 ? '#ffe58f' : '#ffffff', 2.4 * treeGeom.sizeScale, 'star', true);
           particles.push(p);
         }
         for (let i = 0; i < 65; i++) {
@@ -713,7 +594,7 @@
       }
 
       shockwaves.push(
-        { x: cx, y: cy, radius: 14, speed: 9.8, alpha: 0.62, lineWidth: 2.5, color: '#ff8ec2' },
+        { x: cx, y: cy, radius: 14, speed: 9.8, alpha: 0.62, lineWidth: 2.5, color: '#ffe58f' },
         { x: cx, y: cy, radius: 6, speed: 6.4, alpha: 0.5, lineWidth: 1.8, color: '#5eff96' }
       );
 
