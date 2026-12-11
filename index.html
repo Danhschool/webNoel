@@ -47,14 +47,16 @@
 
   <!-- Main Stage Wrapper -->
   <main id="app" class="app-stage">
-    <!-- STAGE 1: Name Entry Screen -->
-    <section id="stage-lock" class="stage-layer active" aria-label="Màn hình nhập tên">
-      <form id="name-card" class="pin-card name-card" novalidate>
+    <!-- STAGE 1: Personalized Setup Screen (Name + Wish + Album Photos) -->
+    <section id="stage-lock" class="stage-layer active" aria-label="Thiết lập cây thông Noel">
+      <form id="name-card" class="pin-card name-card setup-card" novalidate>
         <div class="name-badge" aria-hidden="true">🎄</div>
-        <h1 class="pin-title name-title">Nhập tên của bạn nha</h1>
-        <p class="name-subtitle">Tên của bạn sẽ hóa thành cây thông Noel kỳ diệu ✨</p>
+        <h1 class="pin-title name-title">Tạo Cây Thông Noel</h1>
+        <p class="name-subtitle">Nhập tên, chọn lời chúc &amp; thêm ảnh kỷ niệm của bạn ✨</p>
 
-        <div class="name-input-wrap">
+        <!-- 1. Name Input -->
+        <div class="setup-group">
+          <label class="setup-label" for="name-input">Tên gắn lên cây thông</label>
           <input
             id="name-input"
             class="name-input"
@@ -66,10 +68,49 @@
           >
         </div>
 
+        <!-- 2. Wish Selector (Random / 1 / 2 / 3 / 4 / 5 / Custom) -->
+        <div class="setup-group">
+          <div class="setup-label-row">
+            <span class="setup-label">Lời chúc Giáng Sinh</span>
+            <span id="wish-mode-tag" class="setup-hint-tag">Ngẫu nhiên</span>
+          </div>
+          <div id="wish-pills" class="wish-pills" role="radiogroup" aria-label="Chọn kiểu lời chúc">
+            <button type="button" class="wish-pill active" data-wish="random">🎲 Random</button>
+            <button type="button" class="wish-pill" data-wish="1">1</button>
+            <button type="button" class="wish-pill" data-wish="2">2</button>
+            <button type="button" class="wish-pill" data-wish="3">3</button>
+            <button type="button" class="wish-pill" data-wish="4">4</button>
+            <button type="button" class="wish-pill" data-wish="5">5</button>
+            <button type="button" class="wish-pill" data-wish="custom">✍️ Tự viết</button>
+          </div>
+          <p id="wish-preview" class="wish-preview"></p>
+          <textarea
+            id="wish-input"
+            class="wish-textarea hidden"
+            rows="3"
+            placeholder="Viết lời chúc Giáng Sinh riêng của bạn tại đây..."
+            aria-label="Nhập lời chúc Giáng Sinh riêng"
+          ></textarea>
+        </div>
+
+        <!-- 3. Optional Album Photo Upload -->
+        <div class="setup-group">
+          <div class="setup-label-row">
+            <span class="setup-label">Ảnh cho album (tùy chọn)</span>
+            <button id="btn-clear-photos" class="clear-photos-btn hidden" type="button">Dùng ảnh mẫu</button>
+          </div>
+          <label class="photo-upload-box" for="photo-input">
+            <input id="photo-input" type="file" accept="image/*" multiple hidden>
+            <span class="photo-upload-icon" aria-hidden="true">📷</span>
+            <span id="photo-upload-text" class="photo-upload-text">Chọn ảnh từ máy để đưa vào album</span>
+          </label>
+          <div id="photo-preview-strip" class="photo-preview-strip hidden" aria-live="polite"></div>
+        </div>
+
         <p id="name-error" class="pin-error" aria-live="assertive"></p>
 
         <button id="btn-start-tree" class="name-submit-btn" type="submit">
-          Tạo Cây Thông 🎄
+          Thắp Sáng Cây Thông 🎄
         </button>
       </form>
     </section>
@@ -92,10 +133,31 @@
       </article>
     </section>
 
-    <!-- STAGE 4: Heart Photo Collage -->
-    <section id="stage-gallery" class="stage-layer" aria-label="Lưới ảnh hình trái tim">
-      <div id="heart-wrapper" class="heart-wrapper">
-        <div id="heart-grid" class="heart-grid" role="list" aria-label="Bộ ảnh kỷ niệm xếp hình trái tim"></div>
+    <!-- STAGE 4: Magical Photo Album Showcase -->
+    <section id="stage-gallery" class="stage-layer" aria-label="Album ảnh kỷ niệm Giáng Sinh">
+      <div id="album-stage" class="album-stage">
+        <div id="album-sparkles" class="album-sparkles" aria-hidden="true"></div>
+        <div class="album-aura" aria-hidden="true"></div>
+
+        <div id="heart-wrapper" class="heart-wrapper">
+          <div id="heart-grid" class="heart-grid" role="list" aria-label="Bộ ảnh kỷ niệm xếp hình trái tim"></div>
+        </div>
+
+        <div id="carousel-wrapper" class="carousel-wrapper hidden" aria-label="Vòng quay ảnh 3D">
+          <div id="carousel-ring" class="carousel-ring"></div>
+        </div>
+
+        <div id="polaroid-wrapper" class="polaroid-wrapper hidden" aria-label="Tường ảnh Polaroid bay">
+          <div id="polaroid-board" class="polaroid-board"></div>
+        </div>
+
+        <!-- Album Effect Switcher Bar -->
+        <div class="album-toolbar" role="toolbar" aria-label="Chọn hiệu ứng hiển thị album">
+          <button type="button" class="album-mode-btn active" data-mode="heart">💖 Trái Tim</button>
+          <button type="button" class="album-mode-btn" data-mode="carousel">🎠 Vòng 3D</button>
+          <button type="button" class="album-mode-btn" data-mode="polaroid">📸 Polaroid</button>
+          <button type="button" id="btn-slideshow" class="album-mode-btn album-play-btn">▶ Tự Chiếu</button>
+        </div>
       </div>
     </section>
   </main>
@@ -120,6 +182,10 @@
         <img id="lb-img" class="lb-img" src="" alt="Ảnh kỷ niệm Giáng Sinh">
       </div>
       <div class="lb-footer">
+        <button id="lb-autoplay" class="lb-autoplay-btn" type="button" title="Tự động trình chiếu ảnh">
+          <span id="lb-autoplay-icon">▶</span>
+          <span id="lb-autoplay-label">Tự chiếu</span>
+        </button>
         <div id="lb-dots" class="lb-dots" aria-hidden="true"></div>
         <span id="lb-counter" class="lb-counter">1 / 6</span>
       </div>

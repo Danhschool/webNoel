@@ -1,8 +1,10 @@
 /* ==========================================================================
-   APP ORCHESTRATOR · 5-STAGE FLOW & PERSONALIZED NAME ROUTER
-   Stage 1: Name Entry -> Stage 2: Name-Pyramid Particle Tree + Pink Bow ->
-   Stage 3: Personalized Typewriter Letter -> Stage 4: Heart Photo Collage ->
-   Stage 5: Fullscreen Lightbox
+   APP ORCHESTRATOR · 5-STAGE FLOW & CUSTOMIZATION ROUTER
+   Stage 1: Name + Wish Selector (Random / 1..5 / Custom) + Album Photo Upload ->
+   Stage 2: Luminous Swinging Name-Pyramid Christmas Tree + 3D Butterflies ->
+   Stage 3: Personalized Typewriter Letter ->
+   Stage 4: Magical Photo Album (Heart / 3D Carousel / Polaroid) ->
+   Stage 5: Cinematic Lightbox & Auto-Slideshow
    ========================================================================== */
 
 (function () {
@@ -15,6 +17,16 @@
   const nameCard = document.getElementById('name-card');
   const nameInput = document.getElementById('name-input');
   const nameError = document.getElementById('name-error');
+
+  const wishPills = Array.from(document.querySelectorAll('.wish-pill'));
+  const wishModeTag = document.getElementById('wish-mode-tag');
+  const wishPreview = document.getElementById('wish-preview');
+  const wishInput = document.getElementById('wish-input');
+
+  const photoInput = document.getElementById('photo-input');
+  const photoUploadText = document.getElementById('photo-upload-text');
+  const photoPreviewStrip = document.getElementById('photo-preview-strip');
+  const btnClearPhotos = document.getElementById('btn-clear-photos');
 
   const treeHitbox = document.getElementById('tree-hitbox');
   const sceneHint = document.getElementById('scene-hint');
@@ -33,6 +45,9 @@
   // App State
   let currentStage = 'lock'; // 'lock' | 'scene' | 'letter' | 'gallery'
   let enteredName = '';
+  let selectedWishMode = 'random'; // 'random' | '1'..'5' | 'custom'
+  let activeWish = { title: '', body: '' };
+  let uploadedPhotoUrls = [];
   let isTransitioning = false;
   let activeProfile = null;
   let activeScene = null;
@@ -70,7 +85,6 @@
       window.noelBackground.setStageMode(stageName);
     }
 
-    // Floating control visibility
     btnChangePass.classList.toggle('hidden', stageName === 'lock');
     btnReplay.classList.toggle('hidden', stageName !== 'gallery');
   }
@@ -101,7 +115,6 @@
     document.body.classList.add((profile && profile.themeClass) || 'theme-midnight');
   }
 
-  // Normalize key for optional custom per-name profiles in js/profiles.js
   function normalizeKey(str) {
     return str
       .trim()
@@ -124,7 +137,128 @@
   }
 
   // =========================================================================
-  // STAGE 1: NAME ENTRY SUBMIT
+  // WISH PICKER (RANDOM / 1..5 / CUSTOM)
+  // =========================================================================
+  function getWishList() {
+    return Array.isArray(window.NOEL_WISHES) && window.NOEL_WISHES.length
+      ? window.NOEL_WISHES
+      : [{ id: '1', label: '1 · Lãng mạn', title: 'Chào {name} ✨', body: 'Chúc {name} Giáng Sinh an lành!' }];
+  }
+
+  function updateWishSelectorUI() {
+    const wishes = getWishList();
+    const sampleName = nameInput.value.trim() || 'bạn';
+
+    wishPills.forEach((pill) => {
+      pill.classList.toggle('active', pill.dataset.wish === selectedWishMode);
+    });
+
+    if (selectedWishMode === 'random') {
+      wishModeTag.textContent = 'Ngẫu nhiên (1–5)';
+      wishInput.classList.add('hidden');
+      wishPreview.classList.remove('hidden');
+      wishPreview.textContent = '✨ Hệ thống sẽ tự chọn ngẫu nhiên 1 trong 5 lời chúc Giáng Sinh ý nghĩa dành riêng cho bạn.';
+    } else if (selectedWishMode === 'custom') {
+      wishModeTag.textContent = 'Lời chúc tự viết';
+      wishPreview.classList.add('hidden');
+      wishInput.classList.remove('hidden');
+    } else {
+      const found = wishes.find((w) => w.id === selectedWishMode) || wishes[0];
+      wishModeTag.textContent = found.label;
+      wishInput.classList.add('hidden');
+      wishPreview.classList.remove('hidden');
+      wishPreview.textContent = formatTemplate(found.body, sampleName);
+    }
+  }
+
+  function resolveWishForSession(name) {
+    const wishes = getWishList();
+
+    if (selectedWishMode === 'custom') {
+      const customText = wishInput.value.trim();
+      if (customText) {
+        return {
+          title: `Gửi ${name} ✨`,
+          body: customText
+        };
+      }
+      // If left empty in custom mode, fall back cleanly to random!
+    }
+
+    if (selectedWishMode !== 'random' && selectedWishMode !== 'custom') {
+      const preset = wishes.find((w) => w.id === selectedWishMode);
+      if (preset) {
+        return {
+          title: formatTemplate(preset.title, name),
+          body: formatTemplate(preset.body, name)
+        };
+      }
+    }
+
+    const pick = wishes[Math.floor(Math.random() * wishes.length)];
+    return {
+      title: formatTemplate(pick.title, name),
+      body: formatTemplate(pick.body, name)
+    };
+  }
+
+  // =========================================================================
+  // OPTIONAL CUSTOM PHOTO UPLOAD FOR ALBUM
+  // =========================================================================
+  function revokeUploadedPhotos() {
+    uploadedPhotoUrls.forEach((url) => {
+      try {
+        URL.revokeObjectURL(url);
+      } catch (_) {}
+    });
+    uploadedPhotoUrls = [];
+  }
+
+  function renderPhotoUploadPreview() {
+    photoPreviewStrip.innerHTML = '';
+    if (uploadedPhotoUrls.length === 0) {
+      photoPreviewStrip.classList.add('hidden');
+      btnClearPhotos.classList.add('hidden');
+      photoUploadText.textContent = 'Chọn ảnh từ máy để đưa vào album';
+      return;
+    }
+
+    photoUploadText.textContent = `Đã chọn ${uploadedPhotoUrls.length} ảnh (bấm để chọn lại)`;
+    btnClearPhotos.classList.remove('hidden');
+    photoPreviewStrip.classList.remove('hidden');
+
+    const maxThumbs = 7;
+    const frag = document.createDocumentFragment();
+    uploadedPhotoUrls.slice(0, maxThumbs).forEach((url, idx) => {
+      const img = document.createElement('img');
+      img.className = 'photo-thumb';
+      img.src = url;
+      img.alt = `Ảnh đã chọn ${idx + 1}`;
+      frag.appendChild(img);
+    });
+
+    if (uploadedPhotoUrls.length > maxThumbs) {
+      const badge = document.createElement('span');
+      badge.className = 'photo-more-badge';
+      badge.textContent = `+${uploadedPhotoUrls.length - maxThumbs}`;
+      frag.appendChild(badge);
+    }
+
+    photoPreviewStrip.appendChild(frag);
+  }
+
+  function handlePhotoFilesSelected(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f.type && f.type.startsWith('image/'));
+    if (files.length === 0) return;
+
+    revokeUploadedPhotos();
+    uploadedPhotoUrls = files.map((file) => URL.createObjectURL(file));
+    renderPhotoUploadPreview();
+    if (window.noelAudio) window.noelAudio.playTap();
+  }
+
+  // =========================================================================
+  // STAGE 1: SETUP SUBMIT
   // =========================================================================
   function handleNameSubmit(e) {
     if (e) e.preventDefault();
@@ -146,7 +280,9 @@
     isTransitioning = true;
     enteredName = clean;
     activeProfile = resolveProfileForName(clean);
+    activeWish = resolveWishForSession(clean);
     nameInput.blur();
+    wishInput.blur();
 
     window.noelAudio.playUnlock();
     window.noelAudio.startMusic((activeProfile && activeProfile.music) || 'jingleBells');
@@ -160,7 +296,7 @@
   }
 
   // =========================================================================
-  // STAGE 2: NAME-PYRAMID PARTICLE CHRISTMAS TREE + 3D BUTTERFLIES
+  // STAGE 2: LUMINOUS SWINGING NAME-PYRAMID CHRISTMAS TREE + 3D BUTTERFLIES
   // =========================================================================
   function startSceneStage() {
     clearAllTimers();
@@ -172,7 +308,6 @@
     treeReady = false;
     setStage('scene');
 
-    // Configure & smoothly reveal 3D full-screen butterflies & falling Noel items
     window.noelBackground.configureButterflies(activeProfile.butterflies);
     window.noelBackground.configureFallingNoel(activeProfile.fallingNoel);
     schedule(() => {
@@ -221,14 +356,15 @@
   // STAGE 3: PERSONALIZED TYPEWRITER LETTER MODAL
   // =========================================================================
   function startLetterStage() {
-    if (!activeProfile || !activeProfile.letter) {
+    if (!activeProfile) {
       startGalleryStage();
       return;
     }
 
-    const { title, body, typingSpeedMs = 40, closeText = 'Đóng' } = activeProfile.letter;
-    const personalizedTitle = formatTemplate(title || '', enteredName);
-    const personalizedBody = formatTemplate(body || '', enteredName);
+    const typingSpeedMs = (activeProfile.letter && activeProfile.letter.typingSpeedMs) || 38;
+    const closeText = (activeProfile.letter && activeProfile.letter.closeText) || 'Mở Album Ảnh 💖';
+    const personalizedTitle = activeWish.title || `Chào ${enteredName} ✨`;
+    const personalizedBody = activeWish.body || '';
 
     letterTitle.textContent = personalizedTitle;
     letterText.textContent = '';
@@ -251,8 +387,8 @@
       letterText.textContent += ch;
 
       let delay = typingSpeedMs;
-      if (ch === ',' || ch === ';') delay = typingSpeedMs * 3.2;
-      else if (ch === '.' || ch === '!' || ch === '?') delay = typingSpeedMs * 5.2;
+      if (ch === ',' || ch === ';') delay = typingSpeedMs * 3.0;
+      else if (ch === '.' || ch === '!' || ch === '?') delay = typingSpeedMs * 4.8;
 
       typingTimer = setTimeout(step, delay);
     };
@@ -265,18 +401,14 @@
       clearTimeout(typingTimer);
       typingTimer = null;
     }
-    const resolved =
-      typeof fullBody === 'string'
-        ? fullBody
-        : formatTemplate((activeProfile && activeProfile.letter && activeProfile.letter.body) || '', enteredName);
-    letterText.textContent = resolved;
+    letterText.textContent = typeof fullBody === 'string' ? fullBody : activeWish.body || '';
     typingDone = true;
     letterCursor.classList.add('done');
     btnCloseLetter.classList.add('visible');
   }
 
   // =========================================================================
-  // STAGE 4: HEART PHOTO COLLAGE
+  // STAGE 4: MAGICAL PHOTO ALBUM SHOWCASE
   // =========================================================================
   function startGalleryStage() {
     clearAllTimers();
@@ -287,11 +419,20 @@
     window.noelBackground.setButterfliesAlpha(0.88);
     setStage('gallery');
 
-    window.noelGallery.renderHeart(activeProfile.gallery);
+    const galleryConfig =
+      uploadedPhotoUrls.length > 0
+        ? {
+            layout: 'heart',
+            centerPhoto: uploadedPhotoUrls[0],
+            photos: uploadedPhotoUrls.slice()
+          }
+        : activeProfile.gallery;
+
+    window.noelGallery.renderHeart(galleryConfig);
   }
 
   // =========================================================================
-  // RESET TO NAME ENTRY SCREEN ("Đổi tên")
+  // RESET TO SETUP SCREEN ("Đổi tên")
   // =========================================================================
   function resetToNameEntry() {
     clearAllTimers();
@@ -319,7 +460,34 @@
   // EVENT BINDINGS
   // =========================================================================
   nameCard.addEventListener('submit', handleNameSubmit);
-  nameInput.addEventListener('input', hideNameError);
+  nameInput.addEventListener('input', () => {
+    hideNameError();
+    if (selectedWishMode !== 'random' && selectedWishMode !== 'custom') {
+      updateWishSelectorUI();
+    }
+  });
+
+  wishPills.forEach((pill) => {
+    pill.addEventListener('click', () => {
+      selectedWishMode = pill.dataset.wish || 'random';
+      updateWishSelectorUI();
+      if (window.noelAudio) window.noelAudio.playTap();
+      if (selectedWishMode === 'custom') {
+        wishInput.focus();
+      }
+    });
+  });
+
+  photoInput.addEventListener('change', (e) => {
+    handlePhotoFilesSelected(e.target.files);
+  });
+
+  btnClearPhotos.addEventListener('click', () => {
+    revokeUploadedPhotos();
+    photoInput.value = '';
+    renderPhotoUploadPreview();
+    if (window.noelAudio) window.noelAudio.playDelete();
+  });
 
   treeHitbox.addEventListener('click', handleTreeClick);
 
@@ -349,14 +517,19 @@
     startSceneStage();
   });
 
-  // Optional URL prefill: ?name=Khang (no length limit)
+  // Optional URL prefill: ?name=Khang&wish=2
   const params = new URLSearchParams(window.location.search);
   const queryName = params.get('name');
   if (queryName) {
     nameInput.value = queryName.trim();
   }
+  const queryWish = params.get('wish');
+  if (queryWish && ['random', '1', '2', '3', '4', '5', 'custom'].includes(queryWish)) {
+    selectedWishMode = queryWish;
+  }
 
-  // Initialize cleanly at Stage 1
+  updateWishSelectorUI();
+  renderPhotoUploadPreview();
   setStage('lock');
   setTimeout(() => nameInput.focus(), 200);
 })();

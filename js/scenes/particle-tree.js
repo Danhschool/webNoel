@@ -248,10 +248,10 @@
           hangOffsetY,
           stringLen,
           points: glyphCache.get(ch),
-          // Independent natural ornament pendulum physics
-          swingFreq: 1.45 + ((r * 7 + c * 13) % 11) * 0.085,
+          // Independent natural ornament pendulum physics (gentle & easy to read)
+          swingFreq: 1.35 + ((r * 7 + c * 13) % 11) * 0.08,
           swingPhase: (r * 0.9 + c * 1.15) + Math.random() * 0.7,
-          swingAmp: 0.085 + Math.random() * 0.09, // ~5° to 10° gentle realistic hanging sway
+          swingAmp: 0.055 + Math.random() * 0.055,
           revealStart: 0.75 + (r / Math.max(1, rowCount)) * 0.95 + c * 0.03
         });
       }
@@ -530,29 +530,45 @@
       const scalePop = isForming ? 0.55 + 0.45 * easeOutCubic(prog) : 1;
       ctx.scale(scalePop, scalePop);
 
-      // 2. Soft translucent luminous light-filament aura (keeps even tiny/accented letters crystal clear)
-      const pulse = 0.86 + 0.14 * Math.sin(time * 3.1 + item.swingPhase);
-      ctx.shadowColor = 'rgba(255, 226, 130, 0.92)';
+      // 2. Crisp dark backdrop contour directly behind the glowing light letter
+      //    so tree ornaments behind it NEVER wash out legibility!
+      const pulse = 0.9 + 0.1 * Math.sin(time * 3.1 + item.swingPhase);
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(4, 16, 22, 0.82)';
+      ctx.lineWidth = Math.max(3.4, fontSize * 0.145);
+      ctx.globalAlpha = alpha * 0.92;
+      ctx.strokeText(item.ch, 0, 0);
+
+      // 3. Radiant Neon-Gold / Pure Starlight Luminous Letter Core (super clear & vivid!)
+      const halfH = fontSize * 0.52;
+      const lightGrad = ctx.createLinearGradient(0, -halfH, 0, halfH);
+      lightGrad.addColorStop(0, '#ffffff');
+      lightGrad.addColorStop(0.45, '#fff4b5');
+      lightGrad.addColorStop(1, '#ffd452');
+
+      ctx.shadowColor = 'rgba(255, 220, 105, 0.95)';
       ctx.shadowBlur = glowBlur;
-      ctx.fillStyle = 'rgba(255, 248, 215, 0.26)';
+      ctx.fillStyle = lightGrad;
       ctx.globalAlpha = alpha * pulse;
       ctx.fillText(item.ch, 0, 0);
 
-      // Delicate bright luminous inner contour filament
-      ctx.strokeStyle = 'rgba(255, 244, 196, 0.62)';
-      ctx.lineWidth = Math.max(0.8, fontSize * 0.036);
+      // Crisp pure-white inner neon filament rim
+      ctx.shadowColor = 'rgba(255, 255, 255, 0.85)';
+      ctx.shadowBlur = Math.max(3, glowBlur * 0.35);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.lineWidth = Math.max(0.85, fontSize * 0.03);
       ctx.strokeText(item.ch, 0, 0);
 
-      // 3. Sparkling fairy-light dots forming the letter out of pure twinkling light!
+      // 4. Sparkling fairy-light pinpoint bulbs twinkling right across the luminous letter!
       ctx.shadowBlur = 0;
       const pts = item.points;
       for (let j = 0; j < pts.length; j++) {
         const pt = pts[j];
-        const tw = 0.52 + 0.48 * Math.sin(time * pt.twinkleSpeed + pt.twinklePhase);
+        const tw = 0.45 + 0.55 * Math.sin(time * pt.twinkleSpeed + pt.twinklePhase);
         ctx.beginPath();
-        ctx.fillStyle = pt.color;
-        ctx.globalAlpha = alpha * (0.48 + 0.52 * tw);
-        ctx.arc(pt.dx, pt.dy, pt.r * (0.85 + 0.35 * tw), 0, Math.PI * 2);
+        ctx.fillStyle = tw > 0.78 ? '#ffffff' : pt.color;
+        ctx.globalAlpha = alpha * (0.55 + 0.45 * tw);
+        ctx.arc(pt.dx, pt.dy, pt.r * (0.85 + 0.4 * tw), 0, Math.PI * 2);
         ctx.fill();
       }
 
