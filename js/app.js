@@ -68,6 +68,10 @@
     stageLetter.classList.toggle('active', stageName === 'letter');
     stageGallery.classList.toggle('active', stageName === 'gallery');
 
+    if (window.noelBackground && typeof window.noelBackground.setStageMode === 'function') {
+      window.noelBackground.setStageMode(stageName);
+    }
+
     // Floating control visibility
     btnChangePass.classList.toggle('hidden', stageName === 'lock');
     btnReplay.classList.toggle('hidden', stageName !== 'gallery');
@@ -176,11 +180,12 @@
     treeReady = false;
     setStage('scene');
 
-    // Configure & smoothly reveal glowing butterflies
+    // Configure & smoothly reveal 3D orbiting butterflies & falling Noel items
     window.noelBackground.configureButterflies(activeProfile.butterflies);
+    window.noelBackground.configureFallingNoel(activeProfile.fallingNoel);
     schedule(() => {
-      window.noelBackground.setButterfliesAlpha(0.95);
-    }, 900);
+      window.noelBackground.setButterfliesAlpha(0.98);
+    }, 650);
 
     const sceneKey = activeProfile.scene || 'particleTree';
     const sceneModule = window.NOEL_SCENES && window.NOEL_SCENES[sceneKey];
@@ -368,3 +373,4 @@
   // Initialize cleanly at Stage 1
   setStage('lock');
 })();
+

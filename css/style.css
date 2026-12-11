@@ -58,7 +58,8 @@ body {
    ========================================================================== */
 
 #bg-canvas,
-#scene-canvas {
+#scene-canvas,
+#fx-canvas {
   position: fixed;
   inset: 0;
   width: 100%;
@@ -73,6 +74,10 @@ body {
 
 #scene-canvas {
   z-index: 3;
+}
+
+#fx-canvas {
+  z-index: 4;
 }
 
 /* ==========================================================================
@@ -806,3 +811,4 @@ body {
     right: 10px;
   }
 }
+

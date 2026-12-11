@@ -14,8 +14,21 @@ window.NOEL_PROFILES = {
     treeHint: 'Chạm vào cây thông nhé 🎄',
     butterflies: {
       enabled: true,
-      count: 6,
-      colors: ['#d7a6ff', '#7ce7ff', '#ffd28e', '#ff9ec8', '#8cffc1', '#c7b8ff']
+      count: 8,
+      palettes: [
+        { primary: '#e0aaff', secondary: '#72efdd', accent: '#ffffff' },
+        { primary: '#7ce7ff', secondary: '#a78bfa', accent: '#e0faff' },
+        { primary: '#ffd28e', secondary: '#ff7eb6', accent: '#fff6d6' },
+        { primary: '#ff9ec8', secondary: '#ffd6a5', accent: '#fff0f6' },
+        { primary: '#8cffc1', secondary: '#56cfe1', accent: '#e8fff3' },
+        { primary: '#c7b8ff', secondary: '#ff99c8', accent: '#f5f0ff' },
+        { primary: '#ffbf69', secondary: '#ff5d8f', accent: '#fff3d1' },
+        { primary: '#9bf6ff', secondary: '#caffbf', accent: '#ffffff' }
+      ]
+    },
+    fallingNoel: {
+      enabled: true,
+      count: 26
     },
     letter: {
       title: 'Chào Công Chúa',
@@ -38,3 +51,4 @@ window.NOEL_PROFILES = {
     }
   }
 };
+
