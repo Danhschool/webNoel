@@ -16,7 +16,7 @@
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Fredoka:wght@600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="./css/style.css">
 </head>
@@ -36,9 +36,9 @@
       <span class="ctrl-icon" aria-hidden="true">🎄</span>
       <span class="ctrl-label">Xem lại</span>
     </button>
-    <button id="btn-change-pass" class="ctrl-btn hidden" type="button" title="Quay lại màn hình nhập mật khẩu">
-      <span class="ctrl-icon" aria-hidden="true">🔑</span>
-      <span class="ctrl-label">Đổi mã</span>
+    <button id="btn-change-pass" class="ctrl-btn hidden" type="button" title="Quay lại màn hình nhập tên">
+      <span class="ctrl-icon" aria-hidden="true">✏️</span>
+      <span class="ctrl-label">Đổi tên</span>
     </button>
     <button id="btn-sound" class="ctrl-btn ctrl-icon-only" type="button" title="Bật / Tắt nhạc nền" aria-pressed="true">
       <span id="sound-icon" aria-hidden="true">🔊</span>
@@ -47,41 +47,32 @@
 
   <!-- Main Stage Wrapper -->
   <main id="app" class="app-stage">
-    <!-- STAGE 1: Passcode Lock Screen -->
-    <section id="stage-lock" class="stage-layer active" aria-label="Màn hình nhập mật khẩu">
-      <div id="pin-card" class="pin-card">
-        <h1 class="pin-title">Nhập pass nha</h1>
+    <!-- STAGE 1: Name Entry Screen -->
+    <section id="stage-lock" class="stage-layer active" aria-label="Màn hình nhập tên">
+      <form id="name-card" class="pin-card name-card" novalidate>
+        <div class="name-badge" aria-hidden="true">🎀</div>
+        <h1 class="pin-title name-title">Nhập tên của bạn nha</h1>
+        <p class="name-subtitle">Tên của bạn sẽ hóa thành cây thông Noel kỳ diệu ✨</p>
 
-        <div id="pin-dots" class="pin-dots" role="status" aria-live="polite" aria-label="Trạng thái nhập mật khẩu">
-          <span class="pin-dot"></span>
-          <span class="pin-dot"></span>
-          <span class="pin-dot"></span>
-          <span class="pin-dot"></span>
+        <div class="name-input-wrap">
+          <input
+            id="name-input"
+            class="name-input"
+            type="text"
+            maxlength="14"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Ví dụ: Khang, Linh..."
+            aria-label="Nhập tên để gắn lên cây thông Noel"
+          >
         </div>
 
-        <p id="pin-error" class="pin-error" aria-live="assertive"></p>
+        <p id="name-error" class="pin-error" aria-live="assertive"></p>
 
-        <div class="keypad" role="group" aria-label="Bàn phím số">
-          <button type="button" class="key-btn" data-key="1">1</button>
-          <button type="button" class="key-btn" data-key="2">2</button>
-          <button type="button" class="key-btn" data-key="3">3</button>
-          <button type="button" class="key-btn" data-key="4">4</button>
-          <button type="button" class="key-btn" data-key="5">5</button>
-          <button type="button" class="key-btn" data-key="6">6</button>
-          <button type="button" class="key-btn" data-key="7">7</button>
-          <button type="button" class="key-btn" data-key="8">8</button>
-          <button type="button" class="key-btn" data-key="9">9</button>
-          <span class="key-spacer" aria-hidden="true"></span>
-          <button type="button" class="key-btn" data-key="0">0</button>
-          <button type="button" class="key-btn key-delete" data-key="del" aria-label="Xóa số vừa nhập">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
-              <line x1="18" y1="9" x2="12" y2="15"></line>
-              <line x1="12" y1="9" x2="18" y2="15"></line>
-            </svg>
-          </button>
-        </div>
-      </div>
+        <button id="btn-start-tree" class="name-submit-btn" type="submit">
+          Tạo Cây Thông 🎄
+        </button>
+      </form>
     </section>
 
     <!-- STAGE 2: Interactive Hitbox for Tree / Scene -->
