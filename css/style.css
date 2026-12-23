@@ -1646,6 +1646,25 @@ body {
    ========================================================================== */
 
 @media (max-width: 600px) {
+  .pin-card,
+  .letter-card,
+  .ctrl-btn,
+  .album-toolbar,
+  .lightbox {
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  .heart-grid {
+    filter: none;
+    will-change: transform;
+  }
+
+  .tree-photo-charm,
+  .carousel-ring {
+    will-change: transform;
+  }
+
   .snow-ground {
     height: clamp(56px, 9.5dvh, 78px);
   }

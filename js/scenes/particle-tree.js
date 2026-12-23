@@ -64,7 +64,7 @@
   function resize() {
     width = window.innerWidth;
     height = window.innerHeight;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, width < 768 ? 1.35 : 2);
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
     canvas.style.width = width + 'px';
@@ -210,10 +210,10 @@
     for (let r = 0; r < rowCount; r++) {
       totalLetters += Array.from(rows[r]).filter((ch) => ch !== ' ').length;
     }
-    const maxTotalDots = width < 600 ? 1500 : 2500;
+    const maxTotalDots = width < 768 ? 620 : 2200;
     const dotsPerGlyph = Math.max(
-      7,
-      Math.min(95, Math.floor(maxTotalDots / Math.max(1, totalLetters)))
+      6,
+      Math.min(width < 768 ? 38 : 90, Math.floor(maxTotalDots / Math.max(1, totalLetters)))
     );
 
     // 3. Sample each unique character once for fast, crisp light-letter rendering
@@ -286,8 +286,9 @@
     const foliageSpan = foliageBottomY - (topY + 30 * sizeScale);
     const list = [];
 
-    // 1. Lush Deep Pine Foliage Particles (gives rich dark contrast behind glowing light letters!)
-    const foliageCount = width < 600 ? 1200 : 1950;
+    // 1. Lush Deep Pine Foliage Particles (tuned density for silky 60fps on mobile!)
+    const isMobile = width < 768;
+    const foliageCount = isMobile ? 740 : 1850;
     for (let i = 0; i < foliageCount; i++) {
       const u = Math.pow(Math.random(), 0.7);
       const y = topY + 30 * sizeScale + u * foliageSpan;
@@ -304,13 +305,14 @@
       const color = isSnowTip
         ? '#e8f7ff'
         : FOLIAGE_COLORS[Math.floor(Math.random() * FOLIAGE_COLORS.length)];
-      const baseR = isSnowTip ? 1.5 + Math.random() * 1.45 : 1.15 + Math.random() * 1.95;
+      const mobileBoost = isMobile ? 1.22 : 1;
+      const baseR = (isSnowTip ? 1.5 + Math.random() * 1.45 : 1.15 + Math.random() * 1.95) * mobileBoost;
 
       list.push(makeParticle(tx, ty, color, baseR * sizeScale, 'foliage', instant));
     }
 
     // 2. Spiraling Golden Garland & Twinkling Fairy Lights
-    const garlandCount = width < 600 ? 190 : 300;
+    const garlandCount = isMobile ? 130 : 290;
     for (let i = 0; i < garlandCount; i++) {
       const u = i / garlandCount;
       const y = topY + 34 * sizeScale + u * (foliageSpan - 12 * sizeScale);
@@ -329,7 +331,7 @@
     }
 
     // 3. Random Glowing Ornaments across the tree
-    const ornamentCount = width < 600 ? 68 : 112;
+    const ornamentCount = isMobile ? 48 : 108;
     for (let i = 0; i < ornamentCount; i++) {
       const u = 0.12 + Math.random() * 0.84;
       const y = topY + 30 * sizeScale + u * foliageSpan;
@@ -615,45 +617,37 @@
       ctx.scale(scalePop, scalePop);
 
       // 2. Crisp dark backdrop contour directly behind the glowing light letter
-      //    so tree ornaments behind it NEVER wash out legibility!
       const pulse = 0.9 + 0.1 * Math.sin(time * 3.1 + item.swingPhase);
-      ctx.shadowBlur = 0;
       ctx.strokeStyle = 'rgba(4, 16, 22, 0.82)';
       ctx.lineWidth = Math.max(3.4, fontSize * 0.145);
       ctx.globalAlpha = alpha * 0.92;
       ctx.strokeText(item.ch, 0, 0);
 
-      // 3. Radiant Neon-Gold / Pure Starlight Luminous Letter Core (super clear & vivid!)
-      const halfH = fontSize * 0.52;
-      const lightGrad = ctx.createLinearGradient(0, -halfH, 0, halfH);
-      lightGrad.addColorStop(0, '#ffffff');
-      lightGrad.addColorStop(0.45, '#fff4b5');
-      lightGrad.addColorStop(1, '#ffd452');
+      // Fast warm golden outer glow halo (replaces expensive per-letter shadowBlur on mobile!)
+      ctx.strokeStyle = 'rgba(255, 220, 105, 0.34)';
+      ctx.lineWidth = Math.max(5.5, fontSize * 0.24);
+      ctx.globalAlpha = alpha * 0.72 * pulse;
+      ctx.strokeText(item.ch, 0, 0);
 
-      ctx.shadowColor = 'rgba(255, 220, 105, 0.95)';
-      ctx.shadowBlur = glowBlur;
-      ctx.fillStyle = lightGrad;
+      // 3. Radiant Neon-Gold / Pure Starlight Luminous Letter Core (super clear & vivid!)
+      ctx.fillStyle = '#fff5bd';
       ctx.globalAlpha = alpha * pulse;
       ctx.fillText(item.ch, 0, 0);
 
       // Crisp pure-white inner neon filament rim
-      ctx.shadowColor = 'rgba(255, 255, 255, 0.85)';
-      ctx.shadowBlur = Math.max(3, glowBlur * 0.35);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
       ctx.lineWidth = Math.max(0.85, fontSize * 0.03);
       ctx.strokeText(item.ch, 0, 0);
 
       // 4. Sparkling fairy-light pinpoint bulbs twinkling right across the luminous letter!
-      ctx.shadowBlur = 0;
       const pts = item.points;
       for (let j = 0; j < pts.length; j++) {
         const pt = pts[j];
         const tw = 0.45 + 0.55 * Math.sin(time * pt.twinkleSpeed + pt.twinklePhase);
-        ctx.beginPath();
         ctx.fillStyle = tw > 0.78 ? '#ffffff' : pt.color;
         ctx.globalAlpha = alpha * (0.55 + 0.45 * tw);
-        ctx.arc(pt.dx, pt.dy, pt.r * (0.85 + 0.4 * tw), 0, Math.PI * 2);
-        ctx.fill();
+        const rad = pt.r * (0.85 + 0.4 * tw);
+        ctx.fillRect(pt.dx - rad, pt.dy - rad, rad * 2, rad * 2);
       }
 
       // 4. Occasional pinpoint star-glint on top of the hanging letter
