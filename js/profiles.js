@@ -75,14 +75,14 @@ const DEFAULT_PROFILE = {
   },
   gallery: {
     layout: 'heart',
-    centerPhoto: './Image/2512/1.jpg',
+    centerPhoto: './assets/empty-frame.svg',
     photos: [
-      './Image/2512/1.jpg',
-      './Image/2512/2.jpg',
-      './Image/2512/3.jpg',
-      './Image/2512/4.jpg',
-      './Image/2512/5.jpg',
-      './Image/2512/6.jpg'
+      './assets/empty-frame.svg',
+      './assets/empty-frame.svg',
+      './assets/empty-frame.svg',
+      './assets/empty-frame.svg',
+      './assets/empty-frame.svg',
+      './assets/empty-frame.svg'
     ]
   }
 };

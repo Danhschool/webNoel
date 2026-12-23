@@ -220,7 +220,7 @@
     if (uploadedPhotoUrls.length === 0) {
       photoPreviewStrip.classList.add('hidden');
       btnClearPhotos.classList.add('hidden');
-      photoUploadText.textContent = 'Chọn ảnh từ máy để đưa vào album';
+      photoUploadText.textContent = 'Chọn ảnh từ máy (mặc định là khung ảnh trống)';
       return;
     }
 
