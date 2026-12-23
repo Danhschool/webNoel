@@ -155,6 +155,15 @@
     return profiles[exactLower] || profiles[asciiKey] || profiles.default || profiles['2512'];
   }
 
+  // Extract only the given name (last word) for natural Vietnamese greetings
+  // e.g. "Nguyễn Hoàng Khang" -> "Khang"
+  function extractGivenName(fullName, fallback = 'bạn') {
+    const clean = (fullName || '').trim().replace(/\s+/g, ' ');
+    if (!clean) return fallback;
+    const parts = clean.split(' ');
+    return parts[parts.length - 1] || clean;
+  }
+
   function formatTemplate(text, name) {
     if (!text) return '';
     return text.replace(/\{name\}/g, name);
@@ -183,7 +192,7 @@
   function updateWishSelectorUI() {
     const wishes = getWishList();
     const defaultWish = getDefaultWish();
-    const sampleName = nameInput.value.trim() || 'bạn';
+    const sampleName = extractGivenName(nameInput.value, 'bạn');
 
     wishPills.forEach((pill) => {
       pill.classList.toggle('active', pill.dataset.wish === selectedWishMode);
@@ -212,14 +221,15 @@
     }
   }
 
-  function resolveWishForSession(name) {
+  function resolveWishForSession(fullName) {
     const wishes = getWishList();
     const defaultWish = getDefaultWish();
+    const givenName = extractGivenName(fullName, 'bạn');
 
     if (selectedWishMode === 'default') {
       return {
-        title: formatTemplate(defaultWish.title, name),
-        body: formatTemplate(defaultWish.body, name)
+        title: formatTemplate(defaultWish.title, givenName),
+        body: formatTemplate(defaultWish.body, givenName)
       };
     }
 
@@ -227,13 +237,13 @@
       const customText = wishInput.value.trim();
       if (customText) {
         return {
-          title: `Gửi ${name} ✨`,
-          body: customText
+          title: `Gửi ${givenName} ✨`,
+          body: formatTemplate(customText, givenName)
         };
       }
       return {
-        title: formatTemplate(defaultWish.title, name),
-        body: formatTemplate(defaultWish.body, name)
+        title: formatTemplate(defaultWish.title, givenName),
+        body: formatTemplate(defaultWish.body, givenName)
       };
     }
 
@@ -241,16 +251,16 @@
       const preset = wishes.find((w) => w.id === selectedWishMode);
       if (preset) {
         return {
-          title: formatTemplate(preset.title, name),
-          body: formatTemplate(preset.body, name)
+          title: formatTemplate(preset.title, givenName),
+          body: formatTemplate(preset.body, givenName)
         };
       }
     }
 
     const pick = wishes[Math.floor(Math.random() * wishes.length)];
     return {
-      title: formatTemplate(pick.title, name),
-      body: formatTemplate(pick.body, name)
+      title: formatTemplate(pick.title, givenName),
+      body: formatTemplate(pick.body, givenName)
     };
   }
 
