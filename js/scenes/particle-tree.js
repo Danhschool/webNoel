@@ -27,6 +27,7 @@
   let shockwaves = [];
   let treeGeom = null;
   let currentName = 'NOEL';
+  let showNameOnTree = true;
   let nameRows = ['N', 'NO', 'NOE', 'NOEL'];
   let hangingLayout = null; // Precomputed layout & sampled light dots for every hanging letter
   let onFormedCallback = null;
@@ -77,16 +78,23 @@
   }
 
   function computeTreeGeometry() {
-    const groundOffset = Math.max(68, Math.min(height * 0.11, 108));
-    const usableH = height - groundOffset;
-    const treeHeight = Math.min(usableH * 0.88, 760);
-    const treeWidth = Math.min(width * 0.78, treeHeight * 0.76);
+    const isMobile = width < 600;
+    const groundOffset = isMobile
+      ? Math.max(58, Math.min(height * 0.1, 82))
+      : Math.max(68, Math.min(height * 0.11, 108));
+    const usableH = Math.max(280, height - groundOffset);
+    const treeHeight = isMobile
+      ? Math.min(usableH * 0.78, width * 1.38, 560)
+      : Math.min(usableH * 0.86, 740);
+    const treeWidth = isMobile
+      ? Math.min(width * 0.86, treeHeight * 0.78)
+      : Math.min(width * 0.76, treeHeight * 0.76);
     const centerX = width * 0.5;
-    const baseY = height - groundOffset + 12;
+    const baseY = height - groundOffset + 10;
     const topY = baseY - treeHeight;
-    const sizeScale = Math.max(0.88, Math.min(1.42, treeHeight / 480));
-    const trunkH = Math.max(42, treeHeight * 0.105);
-    const trunkW = Math.max(24, treeWidth * 0.088);
+    const sizeScale = Math.max(0.76, Math.min(1.4, treeHeight / 480));
+    const trunkH = Math.max(40, treeHeight * 0.115);
+    const trunkW = Math.max(36, treeWidth * 0.14);
     return { centerX, topY, baseY, treeHeight, treeWidth, sizeScale, trunkH, trunkW };
   }
 
@@ -421,54 +429,130 @@
     ctx.restore();
   }
 
+  // Ornate festive Christmas tree stand: tapered wooden stem inside a
+  // royal crimson-velvet & antique-gold pot with glowing filigree & warm snow reflection
   function drawGlossyTrunk(progress, fadeAlpha) {
     if (!treeGeom || progress <= 0.01 || fadeAlpha <= 0.01) return;
     const { centerX, baseY, trunkW, trunkH, sizeScale } = treeGeom;
     const p = Math.min(1, progress);
-    const scaleY = easeOutCubic(p);
-    const h = trunkH * scaleY;
-    const w = trunkW;
-    const x = centerX - w * 0.5;
-    const y = baseY - h - 2;
-    const r = w * 0.46;
+    const ease = easeOutCubic(p);
+
+    const stemH = trunkH * 0.42 * ease;
+    const stemTopW = trunkW * 0.34;
+    const stemBotW = trunkW * 0.46;
+
+    const potH = trunkH * 0.66 * ease;
+    const potTopW = trunkW * 1.15;
+    const potBotW = trunkW * 0.84;
+    const potBottomY = baseY + 2;
+    const potTopY = potBottomY - potH;
 
     ctx.save();
     ctx.globalAlpha = fadeAlpha * p;
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.42)';
-    ctx.shadowBlur = 12;
 
-    const grad = ctx.createLinearGradient(x, y, x + w, y);
-    grad.addColorStop(0, '#c85a1c');
-    grad.addColorStop(0.35, '#e07a30');
-    grad.addColorStop(0.72, '#a64212');
-    grad.addColorStop(1, '#6f2608');
-
+    // 1. Warm golden reflection pool on the snow hill beneath the tree base
+    const glowRx = potTopW * 1.45;
+    const glowGrad = ctx.createRadialGradient(centerX, potBottomY, 4, centerX, potBottomY, glowRx);
+    glowGrad.addColorStop(0, 'rgba(255, 214, 118, 0.36)');
+    glowGrad.addColorStop(0.55, 'rgba(255, 120, 140, 0.14)');
+    glowGrad.addColorStop(1, 'rgba(255, 214, 118, 0)');
+    ctx.fillStyle = glowGrad;
     ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
-
-    ctx.fillStyle = grad;
+    ctx.ellipse(centerX, potBottomY + 2, glowRx, Math.max(10, 15 * sizeScale), 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = '#531b04';
-    ctx.lineWidth = Math.max(1.8, 2.2 * sizeScale);
+
+    // 2. Tapered natural cedar wood stem emerging into the pine boughs
+    const woodGrad = ctx.createLinearGradient(centerX - stemBotW * 0.5, potTopY, centerX + stemBotW * 0.5, potTopY);
+    woodGrad.addColorStop(0, '#4f2410');
+    woodGrad.addColorStop(0.35, '#8c4a24');
+    woodGrad.addColorStop(0.7, '#6b3316');
+    woodGrad.addColorStop(1, '#3b1808');
+    ctx.fillStyle = woodGrad;
+    ctx.beginPath();
+    ctx.moveTo(centerX - stemTopW * 0.5, potTopY - stemH);
+    ctx.lineTo(centerX + stemTopW * 0.5, potTopY - stemH);
+    ctx.lineTo(centerX + stemBotW * 0.5, potTopY + 3);
+    ctx.lineTo(centerX - stemBotW * 0.5, potTopY + 3);
+    ctx.closePath();
+    ctx.fill();
+
+    // 3. Royal Crimson-Red Christmas Planter Pot (trapezoid with curved bottom)
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.48)';
+    ctx.shadowBlur = 14;
+    const potGrad = ctx.createLinearGradient(centerX - potTopW * 0.5, potTopY, centerX + potTopW * 0.5, potTopY);
+    potGrad.addColorStop(0, '#780f23');
+    potGrad.addColorStop(0.28, '#d92644');
+    potGrad.addColorStop(0.58, '#b51734');
+    potGrad.addColorStop(1, '#5c0818');
+
+    ctx.fillStyle = potGrad;
+    ctx.beginPath();
+    ctx.moveTo(centerX - potTopW * 0.5, potTopY);
+    ctx.lineTo(centerX + potTopW * 0.5, potTopY);
+    ctx.lineTo(centerX + potBotW * 0.5, potBottomY - 4);
+    ctx.quadraticCurveTo(centerX, potBottomY + 6, centerX - potBotW * 0.5, potBottomY - 4);
+    ctx.closePath();
+    ctx.fill();
+
+    // 4. Ornate Antique-Gold Rim Band on top of the pot
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = 'rgba(255, 215, 110, 0.45)';
+    const rimH = Math.max(6, potH * 0.2);
+    const rimW = potTopW * 1.1;
+    const rimGrad = ctx.createLinearGradient(centerX - rimW * 0.5, potTopY, centerX + rimW * 0.5, potTopY);
+    rimGrad.addColorStop(0, '#b87d1a');
+    rimGrad.addColorStop(0.32, '#fff0a8');
+    rimGrad.addColorStop(0.65, '#f2b830');
+    rimGrad.addColorStop(1, '#8c5a0d');
+    ctx.fillStyle = rimGrad;
+    ctx.beginPath();
+    const rx = centerX - rimW * 0.5;
+    const ry = potTopY - rimH * 0.35;
+    const rr = rimH * 0.48;
+    ctx.moveTo(rx + rr, ry);
+    ctx.lineTo(rx + rimW - rr, ry);
+    ctx.quadraticCurveTo(rx + rimW, ry, rx + rimW, ry + rr);
+    ctx.lineTo(rx + rimW, ry + rimH - rr);
+    ctx.quadraticCurveTo(rx + rimW, ry + rimH, rx + rimW - rr, ry + rimH);
+    ctx.lineTo(rx + rr, ry + rimH);
+    ctx.quadraticCurveTo(rx, ry + rimH, rx, ry + rimH - rr);
+    ctx.lineTo(rx, ry + rr);
+    ctx.quadraticCurveTo(rx, ry, rx + rr, ry);
+    ctx.closePath();
+    ctx.fill();
+
+    // 5. Golden Decorative Band & Center Star Emblem on the crimson pot
+    ctx.shadowBlur = 0;
+    const midY = potTopY + potH * 0.56;
+    const midW = (potTopW + potBotW) * 0.47;
+    ctx.strokeStyle = 'rgba(255, 224, 130, 0.78)';
+    ctx.lineWidth = Math.max(1.2, 1.8 * sizeScale);
+    ctx.beginPath();
+    ctx.moveTo(centerX - midW * 0.5, midY);
+    ctx.lineTo(centerX + midW * 0.5, midY);
     ctx.stroke();
 
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = 'rgba(255, 222, 185, 0.45)';
-    ctx.lineWidth = Math.max(2.2, w * 0.13);
-    ctx.lineCap = 'round';
+    // Small glowing 4-point star emblem in center of pot
+    const sr = Math.max(4.5, 6.2 * sizeScale);
+    ctx.fillStyle = '#fff3b0';
     ctx.beginPath();
-    ctx.moveTo(x + w * 0.28, y + h * 0.22);
-    ctx.lineTo(x + w * 0.28, y + h * 0.78);
-    ctx.stroke();
+    ctx.moveTo(centerX, midY - sr);
+    ctx.lineTo(centerX + sr * 0.3, midY - sr * 0.3);
+    ctx.lineTo(centerX + sr, midY);
+    ctx.lineTo(centerX + sr * 0.3, midY + sr * 0.3);
+    ctx.lineTo(centerX, midY + sr);
+    ctx.lineTo(centerX - sr * 0.3, midY + sr * 0.3);
+    ctx.lineTo(centerX - sr, midY);
+    ctx.lineTo(centerX - sr * 0.3, midY - sr * 0.3);
+    ctx.closePath();
+    ctx.fill();
+
+    // 6. Soft frosted snow mounds hugging the base of the pot
+    ctx.fillStyle = 'rgba(235, 245, 255, 0.88)';
+    ctx.beginPath();
+    ctx.ellipse(centerX - potBotW * 0.36, potBottomY + 1, potBotW * 0.28, Math.max(4, 5.5 * sizeScale), 0, 0, Math.PI * 2);
+    ctx.ellipse(centerX + potBotW * 0.34, potBottomY + 1, potBotW * 0.26, Math.max(4, 5.2 * sizeScale), 0, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.restore();
   }
@@ -476,7 +560,7 @@
   // Draw hanging letters made of glowing fairy-light dots + luminous light filament,
   // each pivoting from its golden thread like a real hanging Christmas tree ornament!
   function drawHangingLightLetters(time, elapsed, isForming, fadeAlpha) {
-    if (!hangingLayout || fadeAlpha <= 0.01) return;
+    if (!showNameOnTree || !hangingLayout || fadeAlpha <= 0.01) return;
     const { fontSize, fontStr, letters } = hangingLayout;
     const glowBlur = Math.max(6, Math.min(20, fontSize * 0.36));
 
@@ -764,9 +848,14 @@
       return computeTreeGeometry();
     },
 
-    start({ name, onFormed } = {}) {
+    setShowName(visible) {
+      showNameOnTree = Boolean(visible);
+    },
+
+    start({ name, showName = true, onFormed } = {}) {
       this.stop();
       currentName = (name || 'NOEL').trim() || 'NOEL';
+      showNameOnTree = Boolean(showName);
       nameRows = buildNameRows(currentName);
       onFormedCallback = onFormed || null;
       onDissolvedCallback = null;

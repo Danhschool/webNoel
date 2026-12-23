@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
   <title>Merry Christmas 🎄</title>
 
   <meta name="description" content="Món quà Giáng Sinh bí mật với cây thông ánh sáng, lời chúc ngọt ngào và trái tim kỷ niệm.">
@@ -32,11 +32,15 @@
 
   <!-- Subtle Floating Top Controls -->
   <div class="top-controls" aria-label="Điều khiển nhanh">
+    <button id="btn-toggle-name" class="ctrl-btn hidden" type="button" title="Bật / Tắt tên trên cây thông" aria-pressed="true">
+      <span class="ctrl-icon" aria-hidden="true">✨</span>
+      <span class="ctrl-label">Hiện tên</span>
+    </button>
     <button id="btn-replay" class="ctrl-btn hidden" type="button" title="Xem lại hiệu ứng cây thông">
       <span class="ctrl-icon" aria-hidden="true">🎄</span>
       <span class="ctrl-label">Xem lại</span>
     </button>
-    <button id="btn-change-pass" class="ctrl-btn hidden" type="button" title="Quay lại màn hình nhập tên">
+    <button id="btn-change-pass" class="ctrl-btn hidden" type="button" title="Quay lại màn hình thiết lập">
       <span class="ctrl-icon" aria-hidden="true">✏️</span>
       <span class="ctrl-label">Đổi tên</span>
     </button>
@@ -105,11 +109,18 @@
             <span id="photo-upload-text" class="photo-upload-text">Chọn ảnh từ máy (mặc định là khung ảnh trống)</span>
           </label>
           <div id="photo-preview-strip" class="photo-preview-strip hidden" aria-live="polite"></div>
-          <label class="hang-toggle-row" for="toggle-hang-photos">
-            <input id="toggle-hang-photos" type="checkbox" checked>
-            <span class="hang-toggle-switch" aria-hidden="true"></span>
-            <span class="hang-toggle-text">Treo ảnh lên cành cây thông ✨</span>
-          </label>
+          <div class="setup-toggles">
+            <label class="hang-toggle-row" for="toggle-show-name">
+              <input id="toggle-show-name" type="checkbox" checked>
+              <span class="hang-toggle-switch" aria-hidden="true"></span>
+              <span class="hang-toggle-text">Hiện tên ánh sáng trên cây ✨</span>
+            </label>
+            <label class="hang-toggle-row" for="toggle-hang-photos">
+              <input id="toggle-hang-photos" type="checkbox" checked>
+              <span class="hang-toggle-switch" aria-hidden="true"></span>
+              <span class="hang-toggle-text">Treo ảnh trang trí trên cây 🎀</span>
+            </label>
+          </div>
         </div>
 
         <p id="name-error" class="pin-error" aria-live="assertive"></p>

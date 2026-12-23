@@ -27,6 +27,7 @@
   const photoUploadText = document.getElementById('photo-upload-text');
   const photoPreviewStrip = document.getElementById('photo-preview-strip');
   const btnClearPhotos = document.getElementById('btn-clear-photos');
+  const toggleShowName = document.getElementById('toggle-show-name');
   const toggleHangPhotos = document.getElementById('toggle-hang-photos');
 
   const treeHitbox = document.getElementById('tree-hitbox');
@@ -38,6 +39,7 @@
   const letterCursor = document.getElementById('letter-cursor');
   const btnCloseLetter = document.getElementById('btn-close-letter');
 
+  const btnToggleName = document.getElementById('btn-toggle-name');
   const btnSound = document.getElementById('btn-sound');
   const soundIcon = document.getElementById('sound-icon');
   const btnChangePass = document.getElementById('btn-change-pass');
@@ -46,6 +48,7 @@
   // App State
   let currentStage = 'lock'; // 'lock' | 'scene' | 'letter' | 'gallery'
   let enteredName = '';
+  let showNameOnTree = true;
   let selectedWishMode = 'random'; // 'random' | '1'..'5' | 'custom'
   let activeWish = { title: '', body: '' };
   let uploadedPhotoUrls = [];
@@ -75,6 +78,14 @@
     }
   }
 
+  function updateToggleNameBtnUI() {
+    if (!btnToggleName) return;
+    btnToggleName.classList.toggle('active', showNameOnTree);
+    btnToggleName.setAttribute('aria-pressed', String(showNameOnTree));
+    const label = btnToggleName.querySelector('.ctrl-label');
+    if (label) label.textContent = showNameOnTree ? 'Tên: Bật' : 'Tên: Tắt';
+  }
+
   function setStage(stageName) {
     currentStage = stageName;
     stageLock.classList.toggle('active', stageName === 'lock');
@@ -86,6 +97,7 @@
       window.noelBackground.setStageMode(stageName);
     }
 
+    if (btnToggleName) btnToggleName.classList.toggle('hidden', stageName !== 'scene');
     btnChangePass.classList.toggle('hidden', stageName === 'lock');
     btnReplay.classList.toggle('hidden', stageName !== 'gallery');
   }
@@ -265,9 +277,10 @@
     if (e) e.preventDefault();
     if (currentStage !== 'lock' || isTransitioning) return;
 
+    showNameOnTree = !toggleShowName || toggleShowName.checked;
     const clean = nameInput.value.trim().replace(/\s+/g, ' ');
-    if (!clean) {
-      showNameError('Bạn hãy nhập tên trước khi tạo cây thông nha!');
+    if (showNameOnTree && !clean) {
+      showNameError('Bạn hãy nhập tên (hoặc tắt mục Hiện tên) nhé!');
       nameCard.classList.remove('shake');
       void nameCard.offsetWidth;
       nameCard.classList.add('shake');
@@ -279,9 +292,10 @@
 
     hideNameError();
     isTransitioning = true;
-    enteredName = clean;
-    activeProfile = resolveProfileForName(clean);
-    activeWish = resolveWishForSession(clean);
+    enteredName = clean || 'Bạn';
+    activeProfile = resolveProfileForName(enteredName);
+    activeWish = resolveWishForSession(enteredName);
+    updateToggleNameBtnUI();
     nameInput.blur();
     wishInput.blur();
 
@@ -346,6 +360,7 @@
     if (activeScene) {
       activeScene.start({
         name: enteredName,
+        showName: showNameOnTree,
         onFormed: () => {
           treeReady = true;
           hangPhotosNow();
@@ -528,6 +543,18 @@
     startGalleryStage();
   });
 
+  if (btnToggleName) {
+    btnToggleName.addEventListener('click', () => {
+      showNameOnTree = !showNameOnTree;
+      if (toggleShowName) toggleShowName.checked = showNameOnTree;
+      updateToggleNameBtnUI();
+      if (activeScene && typeof activeScene.setShowName === 'function') {
+        activeScene.setShowName(showNameOnTree);
+      }
+      if (window.noelAudio) window.noelAudio.playTap();
+    });
+  }
+
   btnSound.addEventListener('click', () => {
     const isMuted = window.noelAudio.toggleMute();
     soundIcon.textContent = isMuted ? '🔇' : '🔊';
@@ -563,6 +590,9 @@
 
   updateWishSelectorUI();
   renderPhotoUploadPreview();
+  updateToggleNameBtnUI();
   setStage('lock');
-  setTimeout(() => nameInput.focus(), 200);
+  if (window.innerWidth >= 768) {
+    setTimeout(() => nameInput.focus(), 200);
+  }
 })();

@@ -345,22 +345,24 @@
   function positionTreePhotos(treeGeom) {
     if (!treeGeom || treePhotoNodes.length === 0) return;
     const { centerX, topY, baseY, treeWidth, sizeScale, trunkH } = treeGeom;
-    const foliageTop = topY + 38 * sizeScale;
-    const foliageBottom = baseY - trunkH * 0.72;
+    const isMobile = window.innerWidth < 600;
+    const foliageTop = topY + (isMobile ? 42 : 38) * sizeScale;
+    const foliageBottom = baseY - trunkH * 0.78;
     const foliageSpan = Math.max(120, foliageBottom - foliageTop);
     const count = treePhotoNodes.length;
-    const padX = Math.max(34, Math.min(54, window.innerWidth * 0.08));
+    const padX = isMobile ? 32 : Math.max(44, Math.min(62, window.innerWidth * 0.08));
 
     treePhotoNodes.forEach(({ el, slotIndex, side, depthBias }) => {
-      // Distribute vertically along the conical boughs without crowding the top star or center letters
       const u =
         count === 1
-          ? 0.56
-          : 0.25 + (slotIndex / Math.max(1, count - 1)) * 0.57;
+          ? 0.54
+          : 0.24 + (slotIndex / Math.max(1, count - 1)) * 0.56;
       const halfCone = (treeWidth * 0.5) * u;
-      const rawX = centerX + side * Math.max(44 * sizeScale, halfCone * (0.86 + depthBias * 0.16));
+      const minOffset = (isMobile ? 42 : 52) * sizeScale;
+      const spreadFactor = isMobile ? 0.92 + depthBias * 0.14 : 0.88 + depthBias * 0.16;
+      const rawX = centerX + side * Math.max(minOffset, halfCone * spreadFactor);
       const x = Math.max(padX, Math.min(window.innerWidth - padX, rawX));
-      const y = foliageTop + u * foliageSpan - 12;
+      const y = foliageTop + u * foliageSpan - (isMobile ? 10 : 14);
 
       el.style.left = `${x.toFixed(1)}px`;
       el.style.top = `${y.toFixed(1)}px`;
@@ -374,33 +376,44 @@
       return;
     }
 
-    // Keep Lightbox synced so clicking any hanging photo on the tree lets you browse ALL photos!
     currentPhotos = photos.slice();
     buildLightboxDots();
 
-    // Hang up to 10 charms symmetrically on the left & right flanks of the tree
     const maxCharms = window.innerWidth < 600 ? 6 : 10;
     const displayCount = Math.min(photos.length, maxCharms);
     const frag = document.createDocumentFragment();
+    const ornamentTones = ['tone-red', 'tone-gold', 'tone-emerald'];
 
     for (let i = 0; i < displayCount; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'tree-photo-charm';
+      btn.className = `tree-photo-charm ${ornamentTones[i % ornamentTones.length]}`;
       btn.setAttribute('aria-label', `Xem ảnh treo số ${i + 1}`);
 
-      const amp = 4.5 + (i % 4) * 1.4;
+      const amp = 4.2 + (i % 4) * 1.3;
       btn.style.setProperty('--swing-a', `${(-amp).toFixed(1)}deg`);
       btn.style.setProperty('--swing-b', `${amp.toFixed(1)}deg`);
       btn.style.setProperty('--swing-dur', `${(3.6 + (i % 5) * 0.45).toFixed(2)}s`);
       btn.style.setProperty('--swing-delay', `${(-i * 0.55).toFixed(2)}s`);
-      btn.style.setProperty('--string-h', `${12 + (i % 3) * 5}px`);
+      btn.style.setProperty('--string-h', `${11 + (i % 3) * 4}px`);
 
       const pin = document.createElement('span');
       pin.className = 'charm-pin';
+
       const str = document.createElement('span');
       str.className = 'charm-string';
+
+      // Festive miniature ribbon bow + holly accent crowning each hanging photo frame!
+      const bow = document.createElement('span');
+      bow.className = 'charm-bow';
+      bow.innerHTML =
+        '<svg viewBox="0 0 36 18" width="28" height="14" aria-hidden="true">' +
+        '<path d="M18 9 C11 1, 2 3, 4 10 C6 15, 13 13, 18 9 Z" fill="#e63946" stroke="#8d1424" stroke-width="1"/>' +
+        '<path d="M18 9 C25 1, 34 3, 32 10 C30 15, 23 13, 18 9 Z" fill="#e63946" stroke="#8d1424" stroke-width="1"/>' +
+        '<circle cx="18" cy="9" r="3.2" fill="#ffd166" stroke="#9e6b0b" stroke-width="0.9"/>' +
+        '</svg>';
+
       const frame = document.createElement('span');
       frame.className = 'charm-frame';
 
@@ -409,10 +422,15 @@
       img.alt = `Ảnh treo trên cây thông ${i + 1}`;
       img.decoding = 'async';
 
+      const drop = document.createElement('span');
+      drop.className = 'charm-drop-bead';
+
       frame.appendChild(img);
       btn.appendChild(pin);
       btn.appendChild(str);
+      btn.appendChild(bow);
       btn.appendChild(frame);
+      btn.appendChild(drop);
 
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -431,7 +449,6 @@
     treePhotosContainer.appendChild(frag);
     positionTreePhotos(treeGeom);
 
-    // Pop charms onto the branches smoothly with a gentle stagger
     treePhotoNodes.forEach(({ el }, idx) => {
       const tid = setTimeout(() => {
         el.classList.add('visible');
