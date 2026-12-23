@@ -34,7 +34,11 @@
   <div class="top-controls" aria-label="Điều khiển nhanh">
     <button id="btn-toggle-name" class="ctrl-btn hidden" type="button" title="Bật / Tắt tên trên cây thông" aria-pressed="true">
       <span class="ctrl-icon" aria-hidden="true">✨</span>
-      <span class="ctrl-label">Hiện tên</span>
+      <span class="ctrl-label">Tên: Bật</span>
+    </button>
+    <button id="btn-toggle-photos" class="ctrl-btn hidden" type="button" title="Bật / Tắt ảnh treo trên cây thông" aria-pressed="true">
+      <span class="ctrl-icon" aria-hidden="true">🖼️</span>
+      <span class="ctrl-label">Ảnh: Bật</span>
     </button>
     <button id="btn-replay" class="ctrl-btn hidden" type="button" title="Xem lại hiệu ứng cây thông">
       <span class="ctrl-icon" aria-hidden="true">🎄</span>
@@ -76,10 +80,11 @@
         <div class="setup-group">
           <div class="setup-label-row">
             <span class="setup-label">Lời chúc Giáng Sinh</span>
-            <span id="wish-mode-tag" class="setup-hint-tag">Ngẫu nhiên</span>
+            <span id="wish-mode-tag" class="setup-hint-tag">Mặc định · Chung</span>
           </div>
           <div id="wish-pills" class="wish-pills" role="radiogroup" aria-label="Chọn kiểu lời chúc">
-            <button type="button" class="wish-pill active" data-wish="random">🎲 Random</button>
+            <button type="button" class="wish-pill active" data-wish="default">🎄 Mặc định</button>
+            <button type="button" class="wish-pill" data-wish="random">🎲 Random</button>
             <button type="button" class="wish-pill" data-wish="1">1</button>
             <button type="button" class="wish-pill" data-wish="2">2</button>
             <button type="button" class="wish-pill" data-wish="3">3</button>

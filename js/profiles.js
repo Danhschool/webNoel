@@ -4,6 +4,14 @@
    - NOEL_PROFILES: Cấu hình giao diện & bộ ảnh mặc định
    ========================================================================== */
 
+window.NOEL_DEFAULT_WISH = {
+  id: 'default',
+  label: 'Mặc định · Chung',
+  title: 'Chúc Mừng Giáng Sinh {name} 🎄',
+  body:
+    'Chúc {name} một mùa Giáng Sinh thật an lành, ấm áp và ngập tràn niềm vui! Mong rằng mọi điều tốt đẹp, may mắn và hạnh phúc sẽ luôn đồng hành cùng {name} trong mùa đông này và suốt năm mới sắp tới nhé!'
+};
+
 window.NOEL_WISHES = [
   {
     id: '1',
@@ -68,8 +76,8 @@ const DEFAULT_PROFILE = {
     count: 26
   },
   letter: {
-    title: 'Chào {name} ✨',
-    body: window.NOEL_WISHES[0].body,
+    title: window.NOEL_DEFAULT_WISH.title,
+    body: window.NOEL_DEFAULT_WISH.body,
     typingSpeedMs: 38,
     closeText: 'Mở Album Ảnh 💖'
   },

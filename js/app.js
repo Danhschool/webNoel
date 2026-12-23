@@ -40,6 +40,7 @@
   const btnCloseLetter = document.getElementById('btn-close-letter');
 
   const btnToggleName = document.getElementById('btn-toggle-name');
+  const btnTogglePhotos = document.getElementById('btn-toggle-photos');
   const btnSound = document.getElementById('btn-sound');
   const soundIcon = document.getElementById('sound-icon');
   const btnChangePass = document.getElementById('btn-change-pass');
@@ -49,7 +50,8 @@
   let currentStage = 'lock'; // 'lock' | 'scene' | 'letter' | 'gallery'
   let enteredName = '';
   let showNameOnTree = true;
-  let selectedWishMode = 'random'; // 'random' | '1'..'5' | 'custom'
+  let showPhotosOnTree = true;
+  let selectedWishMode = 'default'; // 'default' | 'random' | '1'..'5' | 'custom'
   let activeWish = { title: '', body: '' };
   let uploadedPhotoUrls = [];
   let isTransitioning = false;
@@ -86,6 +88,14 @@
     if (label) label.textContent = showNameOnTree ? 'Tên: Bật' : 'Tên: Tắt';
   }
 
+  function updateTogglePhotosBtnUI() {
+    if (!btnTogglePhotos) return;
+    btnTogglePhotos.classList.toggle('active', showPhotosOnTree);
+    btnTogglePhotos.setAttribute('aria-pressed', String(showPhotosOnTree));
+    const label = btnTogglePhotos.querySelector('.ctrl-label');
+    if (label) label.textContent = showPhotosOnTree ? 'Ảnh: Bật' : 'Ảnh: Tắt';
+  }
+
   function setStage(stageName) {
     currentStage = stageName;
     stageLock.classList.toggle('active', stageName === 'lock');
@@ -98,6 +108,7 @@
     }
 
     if (btnToggleName) btnToggleName.classList.toggle('hidden', stageName !== 'scene');
+    if (btnTogglePhotos) btnTogglePhotos.classList.toggle('hidden', stageName !== 'scene');
     btnChangePass.classList.toggle('hidden', stageName === 'lock');
     btnReplay.classList.toggle('hidden', stageName !== 'gallery');
   }
@@ -158,15 +169,32 @@
       : [{ id: '1', label: '1 · Lãng mạn', title: 'Chào {name} ✨', body: 'Chúc {name} Giáng Sinh an lành!' }];
   }
 
+  function getDefaultWish() {
+    return (
+      window.NOEL_DEFAULT_WISH || {
+        id: 'default',
+        label: 'Mặc định · Chung',
+        title: 'Chúc Mừng Giáng Sinh {name} 🎄',
+        body: 'Chúc {name} một mùa Giáng Sinh thật an lành, ấm áp và ngập tràn niềm vui!'
+      }
+    );
+  }
+
   function updateWishSelectorUI() {
     const wishes = getWishList();
+    const defaultWish = getDefaultWish();
     const sampleName = nameInput.value.trim() || 'bạn';
 
     wishPills.forEach((pill) => {
       pill.classList.toggle('active', pill.dataset.wish === selectedWishMode);
     });
 
-    if (selectedWishMode === 'random') {
+    if (selectedWishMode === 'default') {
+      wishModeTag.textContent = defaultWish.label;
+      wishInput.classList.add('hidden');
+      wishPreview.classList.remove('hidden');
+      wishPreview.textContent = formatTemplate(defaultWish.body, sampleName);
+    } else if (selectedWishMode === 'random') {
       wishModeTag.textContent = 'Ngẫu nhiên (1–5)';
       wishInput.classList.add('hidden');
       wishPreview.classList.remove('hidden');
@@ -186,6 +214,14 @@
 
   function resolveWishForSession(name) {
     const wishes = getWishList();
+    const defaultWish = getDefaultWish();
+
+    if (selectedWishMode === 'default') {
+      return {
+        title: formatTemplate(defaultWish.title, name),
+        body: formatTemplate(defaultWish.body, name)
+      };
+    }
 
     if (selectedWishMode === 'custom') {
       const customText = wishInput.value.trim();
@@ -195,7 +231,10 @@
           body: customText
         };
       }
-      // If left empty in custom mode, fall back cleanly to random!
+      return {
+        title: formatTemplate(defaultWish.title, name),
+        body: formatTemplate(defaultWish.body, name)
+      };
     }
 
     if (selectedWishMode !== 'random' && selectedWishMode !== 'custom') {
@@ -278,6 +317,7 @@
     if (currentStage !== 'lock' || isTransitioning) return;
 
     showNameOnTree = !toggleShowName || toggleShowName.checked;
+    showPhotosOnTree = !toggleHangPhotos || toggleHangPhotos.checked;
     const clean = nameInput.value.trim().replace(/\s+/g, ' ');
     if (showNameOnTree && !clean) {
       showNameError('Bạn hãy nhập tên (hoặc tắt mục Hiện tên) nhé!');
@@ -296,6 +336,7 @@
     activeProfile = resolveProfileForName(enteredName);
     activeWish = resolveWishForSession(enteredName);
     updateToggleNameBtnUI();
+    updateTogglePhotosBtnUI();
     nameInput.blur();
     wishInput.blur();
 
@@ -316,7 +357,13 @@
   }
 
   function shouldHangPhotosOnTree() {
-    return !toggleHangPhotos || toggleHangPhotos.checked;
+    return showPhotosOnTree;
+  }
+
+  function getSceneHintText() {
+    return showPhotosOnTree
+      ? 'Chạm ảnh treo để xem phóng to · Chạm cây thông để mở thiệp 🎄'
+      : (activeProfile && activeProfile.treeHint) || 'Chạm vào cây thông nhé 🎄';
   }
 
   // =========================================================================
@@ -353,9 +400,7 @@
       }
     };
 
-    const hintMsg = shouldHangPhotosOnTree()
-      ? 'Chạm ảnh treo để xem phóng to · Chạm cây thông để mở thiệp 🎄'
-      : activeProfile.treeHint || 'Chạm vào cây thông nhé 🎄';
+    const hintMsg = getSceneHintText();
 
     if (activeScene) {
       activeScene.start({
@@ -555,6 +600,29 @@
     });
   }
 
+  if (btnTogglePhotos) {
+    btnTogglePhotos.addEventListener('click', () => {
+      showPhotosOnTree = !showPhotosOnTree;
+      if (toggleHangPhotos) toggleHangPhotos.checked = showPhotosOnTree;
+      updateTogglePhotosBtnUI();
+      if (currentStage === 'scene') {
+        if (showPhotosOnTree) {
+          const photos = getActivePhotoList();
+          const geom = activeScene && typeof activeScene.getGeometry === 'function'
+            ? activeScene.getGeometry()
+            : null;
+          if (photos.length > 0 && geom) {
+            window.noelGallery.renderTreePhotos(photos, geom);
+          }
+        } else {
+          window.noelGallery.clearTreePhotos();
+        }
+        setHint(getSceneHintText());
+      }
+      if (window.noelAudio) window.noelAudio.playTap();
+    });
+  }
+
   btnSound.addEventListener('click', () => {
     const isMuted = window.noelAudio.toggleMute();
     soundIcon.textContent = isMuted ? '🔇' : '🔊';
@@ -584,13 +652,14 @@
     nameInput.value = queryName.trim();
   }
   const queryWish = params.get('wish');
-  if (queryWish && ['random', '1', '2', '3', '4', '5', 'custom'].includes(queryWish)) {
+  if (queryWish && ['default', 'random', '1', '2', '3', '4', '5', 'custom'].includes(queryWish)) {
     selectedWishMode = queryWish;
   }
 
   updateWishSelectorUI();
   renderPhotoUploadPreview();
   updateToggleNameBtnUI();
+  updateTogglePhotosBtnUI();
   setStage('lock');
   if (window.innerWidth >= 768) {
     setTimeout(() => nameInput.focus(), 200);
